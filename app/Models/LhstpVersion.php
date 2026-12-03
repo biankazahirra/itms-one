@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'reference_document_name',
     'reference_document_number',
     'reference_document_date',
+    'reference_subject_snapshot',
     'work_conclusion',
     'payment_terms',
     'document_text',

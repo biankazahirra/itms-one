@@ -124,6 +124,7 @@ class LhstpDocumentService
         return [
             'number' => $lhstp->lhstp_number,
             'workName' => $version->work_name_snapshot,
+            'referenceSubject' => $version->reference_subject_snapshot ?? $version->work_name_snapshot,
             'poNumber' => $version->po_number_snapshot,
             'contractDate' => Format::tanggal($version->contract_date_snapshot),
             'vendorName' => $version->vendor_name_snapshot,

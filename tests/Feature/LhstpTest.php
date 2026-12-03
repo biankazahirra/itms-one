@@ -2,6 +2,7 @@
 
 use App\Models\ActivityLog;
 use App\Models\Contract;
+use App\Models\Department;
 use App\Models\GeneratedDocument;
 use App\Models\Lhstp;
 use App\Models\LhstpVersion;
@@ -12,6 +13,7 @@ use App\Models\Vendor;
 use App\Services\LhstpDocumentService;
 use App\Services\LhstpPaymentCalculator;
 use App\Services\LhstpService;
+use App\Services\PurchaseRequestService;
 use App\Support\Format;
 use App\Support\Terbilang;
 use Illuminate\Support\Facades\Storage;
@@ -547,6 +549,36 @@ it('formats rupiah amounts as Indonesian terbilang', function () {
     expect(Terbilang::rupiah('13320000.00'))->toBe('Tiga Belas Juta Tiga Ratus Dua Puluh Ribu Rupiah')
         ->and(Terbilang::rupiah('1000.00'))->toBe('Seribu Rupiah')
         ->and(Terbilang::rupiah('0.00'))->toBe('Nol Rupiah');
+});
+
+it('prints the linked PR subject before the work period and keeps it in the LHSTP snapshot', function () {
+    $this->actingAs($this->user);
+    $payload = lhstpPayload(['work_period' => 'Oktober 2026']);
+
+    $fallback = $this->postJson(route('lhstp.document-text'), $payload)->assertOk()->json('reference');
+    expect($fallback)->toContain('Perihal Penyelesaian Pekerjaan Pengadaan Jaringan Kantor periode Oktober 2026');
+
+    $department = Department::create(['name' => 'Accounting Department']);
+    $pr = app(PurchaseRequestService::class)->create([
+        'recipient_department_id' => $department->id,
+        'subject' => 'Sewa Laptop Kosera',
+        'pr_date' => '2026-10-01',
+        'category' => 'Fixed Asset',
+        'items' => [['budget_name' => 'Laptop', 'quantity' => '1', 'unit_price' => '1000000']],
+    ], $this->user);
+    $this->contract->update(['purchase_request_id' => $pr->id]);
+
+    $reference = $this->postJson(route('lhstp.document-text'), $payload)->assertOk()->json('reference');
+    $expected = 'Perihal Penyelesaian Pekerjaan Sewa Laptop Kosera periode Oktober 2026';
+    expect($reference)->toContain($expected);
+
+    $this->post(route('lhstp.store'), $payload)->assertRedirect();
+    $lhstp = Lhstp::firstOrFail();
+    $pr->currentVersion->update(['subject' => 'Perihal baru']);
+
+    $data = app(LhstpDocumentService::class)->documentText($lhstp, $lhstp->currentVersion);
+    expect($data['text']['reference'])->toContain($expected)
+        ->and(view('documents.lhstp-pdf', $data)->render())->toContain($expected);
 });
 
 it('edits generated LHSTP text in the draft and uses it in both document formats', function () {

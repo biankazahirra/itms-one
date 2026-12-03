@@ -540,6 +540,7 @@ class LhstpService
                     : null,
                 'reference_document_number' => trim((string) $data['reference_document_number']),
                 'reference_document_date' => $data['reference_document_date'],
+                'reference_subject_snapshot' => $contract->purchaseRequest?->currentVersion?->subject,
                 'work_conclusion' => trim((string) $data['work_conclusion']),
                 'payment_terms' => trim((string) $data['payment_terms']),
                 'payment_amount' => Money::scale($data['payment_amount'], 2),
