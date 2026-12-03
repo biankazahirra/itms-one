@@ -568,9 +568,14 @@ it('prints the linked PR subject before the work period and keeps it in the LHST
     ], $this->user);
     $this->contract->update(['purchase_request_id' => $pr->id]);
 
-    $reference = $this->postJson(route('lhstp.document-text'), $payload)->assertOk()->json('reference');
     $expected = 'Perihal Penyelesaian Pekerjaan Sewa Laptop Kosera periode Oktober 2026';
-    expect($reference)->toContain($expected);
+    $acceptance = 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan Sewa Laptop Kosera periode Oktober 2026.';
+
+    $preview = $this->postJson(route('lhstp.document-text'), $payload)
+        ->assertOk()
+        ->assertJsonPath('acceptance', $acceptance);
+
+    expect($preview->json('reference'))->toContain($expected);
 
     $this->post(route('lhstp.store'), $payload)->assertRedirect();
     $lhstp = Lhstp::firstOrFail();
@@ -578,7 +583,8 @@ it('prints the linked PR subject before the work period and keeps it in the LHST
 
     $data = app(LhstpDocumentService::class)->documentText($lhstp, $lhstp->currentVersion);
     expect($data['text']['reference'])->toContain($expected)
-        ->and(view('documents.lhstp-pdf', $data)->render())->toContain($expected);
+        ->and($data['text']['acceptance'])->toBe($acceptance)
+        ->and(view('documents.lhstp-pdf', $data)->render())->toContain($expected, 'Sewa Laptop Kosera periode Oktober 2026</strong>.');
 });
 
 it('edits generated LHSTP text in the draft and uses it in both document formats', function () {

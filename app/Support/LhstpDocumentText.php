@@ -22,7 +22,7 @@ final class LhstpDocumentText
         'Referensi dan hasil opname' => [
             'reference' => ['Paragraf dokumen referensi', 'Sesuai dengan surat {referenceType} dari **{vendorName}** **Nomor:** **{referenceNumber}** **tanggal** **{referenceDate}** **Perihal Penyelesaian Pekerjaan {referenceSubject} periode {workPeriod}** (terlampir), pihak-pihak yang bertanda tangan di bawah ini melaporkan bahwa:'],
             'opname' => ['Paragraf pelaksanaan opname', 'Pada hari {opnameDate} telah dilaksanakan penelitian/opname pekerjaan bersama di lapangan dengan hasil sebagai berikut:'],
-            'acceptance' => ['Hasil penerimaan pekerjaan', 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan **periode {workPeriod}**.'],
+            'acceptance' => ['Hasil penerimaan pekerjaan', 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan **{referenceSubject} periode {workPeriod}**.'],
             'duration' => ['Jangka waktu kontrak', 'Jangka waktu penyelesaian pekerjaan sesuai dengan **Purchase Order Nomor :** **{poNumber}** adalah {contractMonths} bulan, **terhitung dari tanggal** **{contractStart}** **sampai dengan tanggal** **{contractEnd}**.'],
             'realization' => ['Realisasi waktu', 'Realisasi waktu pekerjaan adalah **{realizationDays}** hari kalender terhitung **tanggal {realizationStart}** sampai dengan tanggal **{realizationEnd}**.'],
             'conclusionHeading' => ['Pengantar kesimpulan', 'Kesimpulan dari hasil penelitian/opname pekerjaan di lapangan sebagai berikut:'],
