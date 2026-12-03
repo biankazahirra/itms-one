@@ -657,3 +657,45 @@ it('edits generated LHSTP text in the draft and uses it in both document formats
     expect($lhstp->fresh()->currentVersion->document_text)->toBe([])
         ->and($version->fresh()->document_text)->toBe($changes);
 });
+
+it('opens a finalized LHSTP PDF inline for printing and keeps the download option', function () {
+    Storage::fake('local');
+
+    $this->actingAs($this->user)->post(route('lhstp.store'), lhstpPayload())->assertRedirect();
+    $lhstp = Lhstp::firstOrFail();
+
+    $this->post(route('lhstp.documents.store', $lhstp), [
+        'document_format' => 'PDF',
+        'print_pdf' => '1',
+    ])->assertSessionHasErrors('document_format');
+
+    $this->post(route('lhstp.finalize', $lhstp), ['generate_document' => '0'])->assertRedirect();
+    $this->get(route('lhstp.show', $lhstp))->assertOk()->assertSee('Cetak PDF');
+
+    $print = $this->post(route('lhstp.documents.store', $lhstp), [
+        'document_format' => 'PDF',
+        'print_pdf' => '1',
+    ]);
+    $pdf = $lhstp->documents()->where('document_format', 'PDF')->sole();
+    $previewUrl = route('documents.lhstp-pdf', $pdf);
+    $print->assertRedirect($previewUrl);
+
+    $this->get(route('lhstp.show', $lhstp))
+        ->assertOk()
+        ->assertSee($previewUrl)
+        ->assertSee('Unduh PDF');
+
+    $preview = $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($preview->headers->get('Content-Disposition'))->toStartWith('inline')
+        ->and($preview->streamedContent())->toStartWith('%PDF');
+
+    $this->get(route('documents.download', $pdf))->assertDownload($pdf->original_filename);
+    expect($lhstp->documents()->where('document_format', 'PDF')->count())->toBe(1);
+
+    $this->post(route('lhstp.documents.store', $lhstp), ['document_format' => 'DOCX'])->assertRedirect();
+    $docx = $lhstp->documents()->where('document_format', 'DOCX')->sole();
+    $this->get(route('documents.lhstp-pdf', $docx))->assertNotFound();
+
+    auth()->logout();
+    $this->get($previewUrl)->assertRedirect(route('login'));
+});

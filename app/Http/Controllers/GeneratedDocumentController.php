@@ -21,4 +21,15 @@ class GeneratedDocumentController extends Controller
 
         return $files->download($document->storage_path, $document->original_filename);
     }
+
+    public function previewLhstpPdf(GeneratedDocument $document, PrivateFileService $files): StreamedResponse
+    {
+        abort_unless(
+            $document->entity_type === GeneratedDocument::ENTITY_LHSTP
+                && $document->document_format === GeneratedDocument::FORMAT_PDF,
+            404,
+        );
+
+        return $files->preview($document->storage_path, $document->original_filename);
+    }
 }

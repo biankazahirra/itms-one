@@ -7,6 +7,20 @@
                    :description="$version?->work_name_snapshot">
         <x-slot:action>
             <div class="flex flex-wrap items-center gap-2">
+                @if ($version?->isFinal())
+                    @php($currentPdf = $documentsByVersion->get($version->id)?->firstWhere('document_format', \App\Models\GeneratedDocument::FORMAT_PDF))
+                    @if ($currentPdf)
+                        <a href="{{ route('documents.lhstp-pdf', $currentPdf) }}" target="_blank" rel="noopener"
+                           class="btn btn-secondary">Cetak PDF</a>
+                    @else
+                        <form method="POST" action="{{ route('lhstp.documents.store', $lhstp) }}" target="_blank" rel="noopener">
+                            @csrf
+                            <input type="hidden" name="document_format" value="PDF">
+                            <button type="submit" name="print_pdf" value="1" class="btn btn-secondary">Cetak PDF</button>
+                        </form>
+                    @endif
+                @endif
+
                 @if ($lhstp->isDraft())
                     <a href="{{ route('lhstp.edit', $lhstp) }}" class="btn btn-secondary">Ubah Draft</a>
 
@@ -303,6 +317,10 @@
 
                             <div class="flex flex-wrap items-center gap-2">
                                 @foreach ($documents as $document)
+                                    @if ($document->document_format === \App\Models\GeneratedDocument::FORMAT_PDF)
+                                        <a href="{{ route('documents.lhstp-pdf', $document) }}" target="_blank" rel="noopener"
+                                           class="text-sm font-medium text-primary hover:underline">Cetak PDF</a>
+                                    @endif
                                     <a href="{{ route('documents.download', $document) }}"
                                        class="text-sm font-medium text-primary hover:underline">
                                         Unduh {{ $document->document_format }}

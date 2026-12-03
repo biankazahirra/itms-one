@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::get('contracts/{contract}/payments/{payment}/evidences/{paymentEvidence}', [PaymentController::class, 'download'])->name('contracts.payments.evidences.download')->scopeBindings();
     Route::delete('contracts/{contract}/payments/{payment}/evidences/{paymentEvidence}', [PaymentController::class, 'destroyEvidence'])->name('contracts.payments.evidences.destroy')->scopeBindings();
 
+    Route::get('documents/{document}/lhstp-pdf', [GeneratedDocumentController::class, 'previewLhstpPdf'])->name('documents.lhstp-pdf');
     Route::get('documents/{document}', GeneratedDocumentController::class)->name('documents.download');
 
     Route::get('recycle-bin', [RecycleBinController::class, 'index'])->name('recycle-bin.index');

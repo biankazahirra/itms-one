@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Contract;
+use App\Models\GeneratedDocument;
 use App\Models\Lhstp;
 use App\Models\LhstpVersion;
 use App\Services\LhstpDocumentService;
@@ -186,6 +187,7 @@ class LhstpController extends Controller
     {
         $data = $request->validate([
             'document_format' => ['required', 'in:PDF,DOCX'],
+            'print_pdf' => ['sometimes', 'boolean'],
         ]);
 
         $version = $lhstp->currentVersion;
@@ -195,6 +197,10 @@ class LhstpController extends Controller
         }
 
         $document = $this->documents->generate($lhstp, $version, $request->user(), $data['document_format']);
+
+        if ($document->document_format === GeneratedDocument::FORMAT_PDF && $request->boolean('print_pdf')) {
+            return redirect()->route('documents.lhstp-pdf', $document);
+        }
 
         return redirect()
             ->route('lhstp.show', $lhstp)
