@@ -7,6 +7,8 @@ use App\Models\Lhstp;
 use App\Models\LhstpVersion;
 use App\Services\LhstpDocumentService;
 use App\Services\LhstpService;
+use App\Support\LhstpDocumentText;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -69,6 +71,11 @@ class LhstpController extends Controller
         }
 
         return view('lhstp.create', $this->formData($contract, $prefill, new Lhstp));
+    }
+
+    public function documentTextPreview(Request $request): JsonResponse
+    {
+        return response()->json($this->lhstps->documentTextPreview($this->validated($request)));
     }
 
     public function store(Request $request): RedirectResponse
@@ -249,6 +256,9 @@ class LhstpController extends Controller
             'signature_date' => ['nullable', 'date'],
             'contract_termin_id' => ['nullable', 'integer'],
             'confirm_exceed' => ['nullable', 'boolean'],
+            'document_text_present' => ['sometimes', 'accepted'],
+            'document_text' => ['sometimes', 'array:'.implode(',', array_keys(LhstpDocumentText::fields()))],
+            'document_text.*' => ['nullable', 'string', 'max:2000', 'regex:/^[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*$/u'],
         ]);
     }
 }

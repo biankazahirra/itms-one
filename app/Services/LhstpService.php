@@ -60,6 +60,17 @@ class LhstpService
         ];
     }
 
+    public function documentTextPreview(array $data): array
+    {
+        $contract = $this->selectableContract((int) $data['contract_id']);
+        $attributes = $this->calculatedAttributes($contract, $data)['version'];
+
+        return $this->documents->documentText(
+            new Lhstp(['lhstp_number' => $data['lhstp_number']]),
+            new LhstpVersion($attributes),
+        )['defaults'];
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -499,6 +510,10 @@ class LhstpService
             $contract->ppn_status,
         );
 
+        $documentText = empty($data['document_text_present']) && ! array_key_exists('document_text', $data)
+            ? []
+            : ['document_text' => array_map(fn (?string $text) => $text ?? '', $data['document_text'] ?? [])];
+
         return [
             'total_payment' => $calculated['total_payment'],
             'version' => [
@@ -536,7 +551,7 @@ class LhstpService
                 'cost_center' => trim((string) $data['cost_center']),
                 'opname_date' => $data['opname_date'] ?? $data['lhstp_date'],
                 'signature_date' => $data['signature_date'] ?? $data['lhstp_date'],
-            ],
+            ] + $documentText,
         ];
     }
 
@@ -563,8 +578,8 @@ class LhstpService
     private function copyableAttributes(LhstpVersion $version): array
     {
         return collect($version->getAttributes())
-            ->except(['id', 'lhstp_id', 'version_number', 'finalized_by', 'finalized_at', 'created_at', 'updated_at'])
-            ->all();
+            ->except(['id', 'lhstp_id', 'version_number', 'finalized_by', 'finalized_at', 'created_at', 'updated_at', 'document_text'])
+            ->all() + ['document_text' => $version->document_text];
     }
 
     private function paymentTermsText(Contract $contract, string $amount): string

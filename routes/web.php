@@ -95,6 +95,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('lhstp', [LhstpController::class, 'index'])->name('lhstp.index');
     Route::get('lhstp/create', [LhstpController::class, 'create'])->name('lhstp.create');
+    Route::post('lhstp/document-text', [LhstpController::class, 'documentTextPreview'])->name('lhstp.document-text');
     Route::post('lhstp', [LhstpController::class, 'store'])->name('lhstp.store');
     Route::get('lhstp/{lhstp}', [LhstpController::class, 'show'])->name('lhstp.show');
     Route::get('lhstp/{lhstp}/edit', [LhstpController::class, 'edit'])->name('lhstp.edit');

@@ -217,6 +217,8 @@
         </div>
     </section>
 
+    @include('lhstp._document-text')
+
     <div class="flex flex-wrap items-center gap-3">
         <button type="submit" class="btn btn-primary">Simpan Draft</button>
         <a href="{{ $lhstp->exists ? route('lhstp.show', $lhstp) : route('lhstp.index') }}" class="btn btn-secondary">Batal</a>
@@ -264,6 +266,8 @@
         var conclusionPrefix = @json('Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan periode ');
 
         if (workPeriod && workConclusion) {
+            var automaticConclusion = conclusionPrefix + workPeriod.value.trim() + '.';
+
             // Kalimat bawaan kesimpulan mengikuti periode yang diisi user.
             workPeriod.addEventListener('input', function () {
                 var period = workPeriod.value.trim();
@@ -273,11 +277,12 @@
                     return;
                 }
 
-                if (current !== '' && (!current.startsWith(conclusionPrefix) || !current.endsWith('.'))) {
+                if (current !== '' && current !== automaticConclusion) {
                     return;
                 }
 
-                workConclusion.value = conclusionPrefix + period + '.';
+                automaticConclusion = conclusionPrefix + period + '.';
+                workConclusion.value = automaticConclusion;
             });
         }
     })();

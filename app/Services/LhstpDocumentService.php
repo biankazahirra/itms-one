@@ -7,6 +7,7 @@ use App\Models\Lhstp;
 use App\Models\LhstpVersion;
 use App\Models\User;
 use App\Support\Format;
+use App\Support\LhstpDocumentText;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use PhpOffice\PhpWord\Element\AbstractContainer;
@@ -56,7 +57,7 @@ class LhstpDocumentService
 
         $version->loadMissing(['lhstp', 'termin']);
 
-        $data = $this->viewData($lhstp, $version);
+        $data = $this->documentText($lhstp, $version);
 
         $output = $format === GeneratedDocument::FORMAT_DOCX
             ? $this->renderDocx($data)
@@ -95,6 +96,16 @@ class LhstpDocumentService
         );
 
         return $document;
+    }
+
+    public function documentText(Lhstp $lhstp, LhstpVersion $version): array
+    {
+        $data = $this->viewData($lhstp, $version);
+        $overrides = $version->document_text ?? [];
+
+        return LhstpDocumentText::render($data, $overrides) + [
+            'customized' => $overrides !== [],
+        ] + $data;
     }
 
     /**
@@ -217,13 +228,16 @@ class LhstpDocumentService
             'wrappingStyle' => 'behind',
         ]);
 
-        $paragraph = fn (string $text, array $font = [], array $style = []) => $section->addText(
-            $text,
-            ['name' => 'Calibri', 'size' => 11] + $font,
-            ['lineHeight' => 1.0, 'spaceAfter' => 0] + $style,
+        $text = $data['text'];
+        $segments = $data['segments'];
+        $paragraph = fn (string $content, array $font = [], array $style = []) => $this->richText(
+            $section,
+            [['text' => $content]],
+            ['size' => 11] + $font,
+            $style,
         );
 
-        $section->addText('LAPORAN HASIL SERAH TERIMA PEKERJAAN', [
+        $this->richText($section, $segments['title'], [
             'bold' => true,
             'size' => 14,
             'underline' => 'single',
@@ -232,26 +246,27 @@ class LhstpDocumentService
             'spaceAfter' => 0,
         ]);
         $this->richText($section, [
-            ['text' => 'Nomor: '.$data['number'], 'bold' => true],
+            ['text' => $text['numberLine'], 'bold' => true],
         ], ['size' => 12], ['alignment' => 'center']);
 
-        $this->richText($section, [['text' => 'Kepada Yth.', 'bold' => true]], ['size' => 11], ['spaceBefore' => Converter::pointToTwip(14)]);
-        $this->richText($section, [['text' => 'Manager Accounting', 'bold' => true]], ['size' => 11]);
-        $this->richText($section, [['text' => 'PT Krakatau Sarana Properti', 'bold' => true]], ['size' => 11], ['spaceAfter' => Converter::pointToTwip(13.5)]);
+        $this->richText($section, $segments['recipient'], ['size' => 11, 'bold' => true], [
+            'spaceBefore' => Converter::pointToTwip(14),
+            'spaceAfter' => Converter::pointToTwip(13.5),
+        ]);
 
         $section->addText('', [], ['spaceAfter' => 0]);
 
         $fields = $section->addTable();
         foreach ([
-            'PEKERJAAN' => $data['workName'],
-            'NO. PURCHASE ORDER' => $data['poNumber'],
-            'TANGGAL KONTRAK' => $data['contractDate'],
-            'KONTRAKTOR' => $data['vendorName'],
-        ] as $label => $value) {
+            ['workLabel', 'work'],
+            ['poLabel', 'po'],
+            ['contractDateLabel', 'contractDateText'],
+            ['vendorLabel', 'vendor'],
+        ] as [$label, $value]) {
             $row = $fields->addRow();
-            $this->tableText($row->addCell(Converter::pointToTwip(127.6)), $label, null, true);
+            $this->tableText($row->addCell(Converter::pointToTwip(127.6)), $text[$label], null, true);
             $this->tableText($row->addCell(Converter::pointToTwip(14.2)), ':', null, true);
-            $this->tableText($row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 141.8)), $value, null, true);
+            $this->tableText($row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 141.8)), $text[$value], null, true);
         }
         $paragraph('', [], [
             'borderBottomSize' => 4,
@@ -259,134 +274,81 @@ class LhstpDocumentService
             'borderBottomStyle' => 'single',
         ]);
 
-        $this->richText($section, [
-            ['text' => 'Sesuai dengan surat '.$data['referenceType'].' dari '],
-            ['text' => $data['vendorName'], 'bold' => true],
-            ['text' => ' Nomor: '],
-            ['text' => $data['referenceNumber'], 'bold' => true],
-            ['text' => ' tanggal '],
-            ['text' => $data['referenceDate'], 'bold' => true],
-            ['text' => ' Perihal Penyelesaian Pekerjaan periode '],
-            ['text' => $data['workPeriod'], 'bold' => true],
-            ['text' => ' (terlampir), pihak-pihak yang bertanda tangan di bawah ini melaporkan bahwa:'],
-        ], ['size' => 11], ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(14.2)]);
+        $this->richText($section, $segments['reference'], ['size' => 11], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(14.2),
+        ]);
 
-        $paragraph(
-            'Pada hari '.$data['opnameDate'].' telah dilaksanakan penelitian/opname pekerjaan bersama'
-            .' di lapangan dengan hasil sebagai berikut:',
-            [],
-            ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(2.8)],
-        );
+        $paragraph($text['opname'], [], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(2.8),
+        ]);
 
         $results = $section->addTable();
-        $this->numberedRow($results, '1.', [
-            ['text' => 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan '],
-            ['text' => 'periode '.$data['workPeriod'], 'bold' => true],
-            ['text' => '.'],
-        ]);
-        $this->numberedRow($results, '2.', [
-            ['text' => 'Jangka waktu penyelesaian pekerjaan sesuai dengan '],
-            ['text' => 'Purchase Order Nomor :', 'bold' => true],
-            ['text' => ' '],
-            ['text' => $data['poNumber'], 'bold' => true],
-            ['text' => ' adalah '.$data['contractMonths'].' bulan, '],
-            ['text' => 'terhitung dari tanggal', 'bold' => true],
-            ['text' => ' '],
-            ['text' => $data['contractStart'], 'bold' => true],
-            ['text' => ' '],
-            ['text' => 'sampai dengan tanggal', 'bold' => true],
-            ['text' => ' '],
-            ['text' => $data['contractEnd'], 'bold' => true],
-            ['text' => '.'],
-        ]);
-        $this->numberedRow($results, '3.', [
-            ['text' => 'Realisasi waktu pekerjaan adalah '],
-            ['text' => $data['realizationDays'], 'bold' => true],
-            ['text' => ' hari kalender terhitung '],
-            ['text' => 'tanggal '.$data['realizationStart'], 'bold' => true],
-            ['text' => ' sampai dengan tanggal '],
-            ['text' => $data['realizationEnd'], 'bold' => true],
-            ['text' => '.'],
-        ]);
+        $this->numberedRow($results, '1.', $segments['acceptance']);
+        $this->numberedRow($results, '2.', $segments['duration']);
+        $this->numberedRow($results, '3.', $segments['realization']);
 
-        $paragraph(
-            'Kesimpulan dari hasil penelitian/opname pekerjaan di lapangan sebagai berikut:',
-            [],
-            ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(13.5)],
-        );
+        $paragraph($text['conclusionHeading'], [], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(13.5),
+        ]);
 
         $conclusions = $section->addTable();
         $this->numberedRow($conclusions, '1.', $data['workConclusion']);
         $this->numberedRow($conclusions, '2.', $data['paymentTerms']);
 
-        $this->richText($section, [
-            ['text' => 'Pembayaran yang berhak diterima '],
-            ['text' => $data['vendorName'], 'bold' => true],
-            ['text' => ' adalah sebagai berikut:'],
-        ], ['size' => 10], ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(12.4)]);
+        $this->richText($section, $segments['paymentIntro'], ['size' => 10], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(12.4),
+        ]);
 
         $payments = $section->addTable();
-        $this->paymentRow($payments, 'Nilai Kontrak', $data['contractValue'], null, true);
-        $this->paymentRow($payments, 'Pembayaran', $data['paymentAmount'], $data['workName']);
-        $this->paymentRow($payments, 'DPP LAIN (Rp '.$data['paymentAmount'].' x 11/12)', $data['dpp']);
-        $this->paymentRow($payments, 'PPN (Rp '.$data['dpp'].' x '.$data['ppnRate'].'%)', $data['ppn']);
-        $this->paymentRow($payments, 'Yang Harus Dibayarkan Termasuk PPN', $data['total'], null, true);
+        $this->paymentRow($payments, $text['contractValueLabel'], $text['contractValueText'], null, true);
+        $this->paymentRow($payments, $text['paymentLabel'], $text['paymentValue'], $text['paymentWork']);
+        $this->paymentRow($payments, $text['dppLabel'], $text['dppValue']);
+        $this->paymentRow($payments, $text['ppnLabel'], $text['ppnValue']);
+        $this->paymentRow($payments, $text['totalLabel'], $text['totalValue'], null, true);
 
-        $this->richText($section, [
-            ['text' => 'Terbilang: ('.$data['terbilang'].')', 'italic' => true],
-        ], ['size' => 10], ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(11)]);
-        $this->richText($section, [
-            ['text' => '(Harga tersebut sudah termasuk PPN '.$data['ppnRate'].'%)', 'italic' => true],
-        ], ['size' => 10], ['alignment' => 'both', 'indentation' => ['left' => Converter::pointToTwip(42.6)]]);
+        $this->richText($section, $segments['amountInWords'], ['size' => 10, 'italic' => true], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(11),
+        ]);
+        $this->richText($section, $segments['taxNote'], ['size' => 10, 'italic' => true], [
+            'alignment' => 'both',
+            'indentation' => ['left' => Converter::pointToTwip(42.6)],
+        ]);
 
-        $paragraph(
-            'Dari tanggal diterbitkannya LHSTP ini, Pembayaran dibebankan kepada Cost Center Nomor : '.$data['costCenter'],
-            ['size' => 11],
-            ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(53.8)],
-        );
+        $paragraph($text['cost'], [], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(53.8),
+        ]);
 
         $section->addPageBreak();
 
         $paragraph('');
 
-        $paragraph(
-            'Berdasarkan perincian pekerjaan dan perhitungan pembayaran di atas, maka yang bertanda tangan di bawah ini:',
-            [],
-            ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(12)],
-        );
+        $paragraph($text['partiesIntro'], [], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(12),
+        ]);
 
         $paragraph('');
 
         $first = $section->addTable();
-        $this->partyRows($first, '1', 'Tb. Benny Kurniawan', [
-            ['text' => 'IT & Management System Manager '],
-            ['text' => 'PT Krakatau Sarana Properti', 'bold' => true],
-            ['text' => ' yang dalam hal ini bertindak untuk dan atas nama '],
-            ['text' => 'PT Krakatau Sarana Properti', 'bold' => true],
-            ['text' => ' yang selanjutnya disebut '],
-            ['text' => 'PIHAK PERTAMA', 'bold' => true],
-        ]);
+        $this->partyRows($first, '1', $text['firstName'], $segments['firstDescription'], $text['nameLabel'], $text['positionLabel']);
 
         $paragraph('');
 
         $second = $section->addTable();
-        $this->partyRows($second, '2', $data['representativeName'], [
-            ['text' => $data['representativePosition'].' '],
-            ['text' => $data['vendorName'], 'bold' => true],
-            ['text' => ' yang dalam hal ini bertindak untuk dan atas nama '],
-            ['text' => $data['vendorName'], 'bold' => true],
-            ['text' => ' yang selanjutnya disebut '],
-            ['text' => 'PIHAK KEDUA', 'bold' => true],
+        $this->partyRows($second, '2', $text['secondName'], $segments['secondDescription'], $text['nameLabel'], $text['positionLabel']);
+
+        $paragraph($text['closing'], [], [
+            'alignment' => 'both',
+            'spaceBefore' => Converter::pointToTwip(26.9),
         ]);
 
-        $paragraph(
-            'Demikian Laporan Hasil Serah Terima Pekerjaan ini dibuat dengan sebenarnya untuk dapat'
-            .' dipergunakan sebagaimana mestinya.',
-            [],
-            ['alignment' => 'both', 'spaceBefore' => Converter::pointToTwip(26.9)],
-        );
-
-        $paragraph('Cilegon, '.$data['signatureDate'], [], [
+        $paragraph($text['signatureLine'], [], [
             'alignment' => 'left',
             'indentation' => ['left' => Converter::pointToTwip(293.8)],
             'spaceBefore' => Converter::pointToTwip(20.8),
@@ -401,11 +363,11 @@ class LhstpDocumentService
         };
 
         $signatureRow('', '');
-        $signatureRow('PIHAK KEDUA', 'PIHAK PERTAMA');
-        $signatureRow($data['vendorName'], 'PT Krakatau Sarana Properti');
+        $signatureRow($text['secondRole'], $text['firstRole']);
+        $signatureRow($text['secondCompany'], $text['firstCompany']);
         $signatures->addRow(Converter::pointToTwip(53.8));
-        $signatureRow($data['representativeName'], 'Tb. Benny Kurniawan', true);
-        $signatureRow($data['representativePosition'], 'IT & Management System Manager');
+        $signatureRow($text['secondName'], $text['firstName'], true);
+        $signatureRow($text['secondPosition'], $text['firstPosition']);
 
         $temporary = tempnam(sys_get_temp_dir(), 'lhstp-docx-');
 
@@ -441,10 +403,7 @@ class LhstpDocumentService
             + ($bold ? ['bold' => true] : [])
             + ($underline ? ['underline' => 'single'] : []);
 
-        $cell->addText($text, $font, [
-            'lineHeight' => 1.0,
-            'spaceAfter' => 0,
-        ] + ($alignment === null ? [] : ['alignment' => $alignment]) + $style);
+        $this->richText($cell, [['text' => $text]], $font, ($alignment === null ? [] : ['alignment' => $alignment]) + $style);
     }
 
     /**
@@ -459,10 +418,18 @@ class LhstpDocumentService
         $run = $container->addTextRun(['lineHeight' => 1.0, 'spaceAfter' => 0] + $style);
 
         foreach ($segments as $segment) {
-            $run->addText($segment['text'], ['name' => 'Calibri'] + $font + array_filter([
+            $segmentFont = ['name' => 'Calibri'] + $font + array_filter([
                 'bold' => $segment['bold'] ?? false,
                 'italic' => $segment['italic'] ?? false,
-            ]));
+            ]);
+
+            foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $segment['text'])) as $index => $line) {
+                if ($index > 0) {
+                    $run->addTextBreak();
+                }
+
+                $run->addText($line, $segmentFont);
+            }
         }
     }
 
@@ -497,32 +464,28 @@ class LhstpDocumentService
         }
 
         $this->tableText($row->addCell(Converter::pointToTwip(12)), '=', null, $bold, [], false, 10);
-        $this->tableText($row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 312)), 'Rp '.$amount, 'right', $bold, [], false, 10);
+        $this->tableText($row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 312)), $amount, 'right', $bold, [], false, 10);
     }
 
     /**
      * @param  Table  $table
-     * @param  string|array<int, array{text: string, bold?: bool, italic?: bool}>  $position
+     * @param  array<int, array{text: string, bold?: bool, italic?: bool}>  $position
      */
-    private function partyRows($table, string $number, string $name, string|array $position): void
+    private function partyRows($table, string $number, string $name, array $position, string $nameLabel, string $positionLabel): void
     {
         $row = $table->addRow();
         $this->tableText($row->addCell(Converter::pointToTwip(13.5)), $number);
-        $this->tableText($row->addCell(Converter::pointToTwip(46.7)), 'Nama');
+        $this->tableText($row->addCell(Converter::pointToTwip(46.7)), $nameLabel);
         $this->tableText($row->addCell(Converter::pointToTwip(13)), ':');
         $this->tableText($row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 73.2)), $name, 'both', true);
 
         $row = $table->addRow();
         $this->tableText($row->addCell(Converter::pointToTwip(13.5)), '');
-        $this->tableText($row->addCell(Converter::pointToTwip(46.7)), 'Jabatan');
+        $this->tableText($row->addCell(Converter::pointToTwip(46.7)), $positionLabel);
         $this->tableText($row->addCell(Converter::pointToTwip(13)), ':');
         $cell = $row->addCell(Converter::pointToTwip(self::TEXT_WIDTH - 73.2));
 
-        if (is_array($position)) {
-            $this->richText($cell, $position, ['size' => 11], ['alignment' => 'both']);
-        } else {
-            $this->tableText($cell, $position, 'both');
-        }
+        $this->richText($cell, $position, ['size' => 11], ['alignment' => 'both']);
     }
 
     private function filename(Lhstp $lhstp, LhstpVersion $version, string $format): string

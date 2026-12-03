@@ -9,6 +9,7 @@ use App\Models\LhstpVersionTermin;
 use App\Models\RecycleBinItem;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\LhstpDocumentService;
 use App\Services\LhstpPaymentCalculator;
 use App\Services\LhstpService;
 use App\Support\Format;
@@ -546,4 +547,75 @@ it('formats rupiah amounts as Indonesian terbilang', function () {
     expect(Terbilang::rupiah('13320000.00'))->toBe('Tiga Belas Juta Tiga Ratus Dua Puluh Ribu Rupiah')
         ->and(Terbilang::rupiah('1000.00'))->toBe('Seribu Rupiah')
         ->and(Terbilang::rupiah('0.00'))->toBe('Nol Rupiah');
+});
+
+it('edits generated LHSTP text in the draft and uses it in both document formats', function () {
+    Storage::fake('local');
+
+    $changes = [
+        'reference' => "Referensi pengganti & tambahan.\nBaris kedua.",
+        'firstName' => 'Nama penandatangan khusus',
+        'totalValue' => 'Nominal tercetak khusus',
+        'closing' => '',
+    ];
+
+    $this->actingAs($this->user)
+        ->postJson(route('lhstp.document-text'), lhstpPayload())
+        ->assertOk()
+        ->assertJsonPath('totalValue', 'Rp 13.320.000,00')
+        ->assertJsonPath('numberLine', 'Nomor: LHSTP/ITMS/2026/001');
+
+    expect(Lhstp::count())->toBe(0);
+
+    $this->post(route('lhstp.store'), lhstpPayload([
+        'document_text' => $changes,
+    ]))->assertRedirect();
+
+    $lhstp = Lhstp::firstOrFail();
+    $version = $lhstp->currentVersion;
+
+    expect($version->document_text)->toBe($changes)
+        ->and($version->total_payment)->toBe('13320000.00');
+
+    $this->get(route('lhstp.edit', $lhstp))
+        ->assertOk()
+        ->assertSee('Isi Dokumen LHSTP')
+        ->assertSee('Referensi pengganti & tambahan.');
+
+    $data = app(LhstpDocumentService::class)->documentText($lhstp, $version);
+    expect(view('documents.lhstp-pdf', $data)->render())
+        ->toContain('Referensi pengganti &amp; tambahan.<br')
+        ->toContain('Nama penandatangan khusus')
+        ->toContain('Nominal tercetak khusus')
+        ->not->toContain('Demikian Laporan Hasil Serah Terima Pekerjaan ini dibuat');
+
+    $this->post(route('lhstp.finalize', $lhstp), ['generate_document' => '0'])->assertRedirect();
+    foreach (['PDF', 'DOCX'] as $format) {
+        $this->post(route('lhstp.documents.store', $lhstp), ['document_format' => $format])->assertRedirect();
+    }
+
+    $pdf = GeneratedDocument::where('document_format', 'PDF')->firstOrFail();
+    expect(Storage::disk('local')->get($pdf->storage_path))->toStartWith('%PDF');
+
+    $docx = GeneratedDocument::where('document_format', 'DOCX')->firstOrFail();
+    $zip = new ZipArchive;
+    expect($zip->open(Storage::disk('local')->path($docx->storage_path)))->toBeTrue();
+    $xml = $zip->getFromName('word/document.xml');
+    $zip->close();
+
+    expect($xml)->toContain('Referensi pengganti &amp; tambahan.')
+        ->toContain('Baris kedua.')
+        ->toContain('Nama penandatangan khusus')
+        ->toContain('Nominal tercetak khusus')
+        ->not->toContain('Demikian Laporan Hasil Serah Terima Pekerjaan ini dibuat');
+
+    $this->post(route('lhstp.revise', $lhstp))->assertRedirect();
+    expect($lhstp->fresh()->currentVersion->document_text)->toBe($changes);
+
+    $this->put(route('lhstp.update', $lhstp), lhstpPayload([
+        'document_text_present' => '1',
+    ]))->assertRedirect();
+
+    expect($lhstp->fresh()->currentVersion->document_text)->toBe([])
+        ->and($version->fresh()->document_text)->toBe($changes);
 });

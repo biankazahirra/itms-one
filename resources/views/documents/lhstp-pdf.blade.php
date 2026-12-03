@@ -1,3 +1,10 @@
+@php
+    $line = fn (string $key) => nl2br(e($text[$key]));
+    $runs = fn (string $key) => implode('', array_map(
+        fn (array $run) => !empty($run['bold']) ? '<strong>'.nl2br(e($run['text'])).'</strong>' : nl2br(e($run['text'])),
+        $segments[$key],
+    ));
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -145,81 +152,71 @@
         }
 
         .signature-space { height: 53.8pt; }
+        @if ($customized)
+            @page { margin: 29pt 48pt 40pt 54pt; }
+            .page { position: static; width: auto; height: auto; }
+            .letterhead { position: static; display: block; }
+            .title, .nomor { position: static; width: auto; }
+            .title { margin-top: 9pt; }
+            .content, .page-2 {
+                position: static;
+                width: auto;
+                margin: 16pt 0 0 18pt;
+            }
+            .page-2 { margin-top: 38pt; }
+            .rule-fields { display: none; }
+            .fields { border-bottom: 0.5pt solid #000; }
+            table td { overflow-wrap: break-word; }
+            .payment td.amount { white-space: normal; }
+        @endif
     </style>
 </head>
 <body>
 <div class="page">
     <img class="letterhead" src="data:image/png;base64,{{ base64_encode(file_get_contents(resource_path('assets/lhstp-logo.png'))) }}" alt="Logo">
 
-    <div class="title"><span class="underline-title">LAPORAN HASIL SERAH TERIMA PEKERJAAN</span></div>
-    <div class="nomor"><strong>Nomor: {{ $number }}</strong></div>
+    <div class="title"><span class="underline-title">{!! $line('title') !!}</span></div>
+    <div class="nomor"><strong>{!! $line('numberLine') !!}</strong></div>
 
     <div class="content">
-        <p><strong>Kepada Yth.<br>Manager Accounting<br>PT Krakatau Sarana Properti</strong></p>
+        <p><strong>{!! $line('recipient') !!}</strong></p>
 
         <table class="fields">
             <tr>
-                <td class="label"><strong>PEKERJAAN</strong></td>
+                <td class="label"><strong>{!! $line('workLabel') !!}</strong></td>
                 <td class="colon"><strong>:</strong></td>
-                <td><strong>{{ $workName }}</strong></td>
+                <td><strong>{!! $line('work') !!}</strong></td>
             </tr>
             <tr>
-                <td class="label"><strong>NO. PURCHASE ORDER</strong></td>
+                <td class="label"><strong>{!! $line('poLabel') !!}</strong></td>
                 <td class="colon"><strong>:</strong></td>
-                <td><strong>{{ $poNumber }}</strong></td>
+                <td><strong>{!! $line('po') !!}</strong></td>
             </tr>
             <tr>
-                <td class="label"><strong>TANGGAL KONTRAK</strong></td>
+                <td class="label"><strong>{!! $line('contractDateLabel') !!}</strong></td>
                 <td class="colon"><strong>:</strong></td>
-                <td><strong>{{ $contractDate }}</strong></td>
+                <td><strong>{!! $line('contractDateText') !!}</strong></td>
             </tr>
             <tr>
-                <td class="label"><strong>KONTRAKTOR</strong></td>
+                <td class="label"><strong>{!! $line('vendorLabel') !!}</strong></td>
                 <td class="colon"><strong>:</strong></td>
-                <td><strong>{{ $vendorName }}</strong></td>
+                <td><strong>{!! $line('vendor') !!}</strong></td>
             </tr>
         </table>
 
-        <p class="ref">
-            Sesuai dengan surat {{ $referenceType }} dari <strong>{{ $vendorName }}</strong>
-            <strong>Nomor:</strong> <strong>{{ $referenceNumber }}</strong> <strong>tanggal</strong>
-            <strong>{{ $referenceDate }}</strong> <strong>Perihal Penyelesaian Pekerjaan periode</strong>
-            <strong>{{ $workPeriod }}</strong> (terlampir), pihak-pihak yang bertanda tangan di bawah ini
-            melaporkan bahwa:
-        </p>
-
-        <p class="opname">
-            Pada hari {{ $opnameDate }} telah dilaksanakan penelitian/opname pekerjaan bersama
-            di lapangan dengan hasil sebagai berikut:
-        </p>
+        <p class="ref">{!! $runs('reference') !!}</p>
+        <p class="opname">{!! $line('opname') !!}</p>
 
         <table class="items">
-            <tr>
-                <td class="no">1.</td>
-                <td class="txt">Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan
-                    <strong>periode {{ $workPeriod }}</strong>.</td>
-            </tr>
-            <tr>
-                <td class="no">2.</td>
-                <td class="txt">
-                    Jangka waktu penyelesaian pekerjaan sesuai dengan
-                    <strong>Purchase Order Nomor :</strong> <strong>{{ $poNumber }}</strong> adalah
-                    {{ $contractMonths }} bulan, <strong>terhitung dari tanggal</strong>
-                    <strong>{{ $contractStart }}</strong> <strong>sampai dengan tanggal</strong>
-                    <strong>{{ $contractEnd }}</strong>.
-                </td>
-            </tr>
-            <tr>
-                <td class="no">3.</td>
-                <td class="txt">
-                    Realisasi waktu pekerjaan adalah <strong>{{ $realizationDays }}</strong> hari kalender
-                    terhitung <strong>tanggal {{ $realizationStart }}</strong> sampai dengan tanggal
-                    <strong>{{ $realizationEnd }}</strong>.
-                </td>
-            </tr>
+            @foreach (['acceptance', 'duration', 'realization'] as $key)
+                <tr>
+                    <td class="no">{{ $loop->iteration }}.</td>
+                    <td class="txt">{!! $runs($key) !!}</td>
+                </tr>
+            @endforeach
         </table>
 
-        <p class="conclusion-title">Kesimpulan dari hasil penelitian/opname pekerjaan di lapangan sebagai berikut:</p>
+        <p class="conclusion-title">{!! $line('conclusionHeading') !!}</p>
 
         <table class="items conclusions">
             <tr>
@@ -233,45 +230,43 @@
         </table>
 
         <div class="payment">
-            <p>Pembayaran yang berhak diterima <strong>{{ $vendorName }}</strong> adalah sebagai berikut:</p>
+            <p>{!! $runs('paymentIntro') !!}</p>
 
             <table>
                 <tr>
-                    <td class="label"><strong>Nilai Kontrak</strong></td>
+                    <td class="label"><strong>{!! $line('contractValueLabel') !!}</strong></td>
                     <td class="equals"><strong>=</strong></td>
-                    <td class="amount"><strong>Rp {{ $contractValue }}</strong></td>
+                    <td class="amount"><strong>{!! $line('contractValueText') !!}</strong></td>
                 </tr>
                 <tr>
-                    <td class="label"><strong>Pembayaran</strong><br><span class="sub">{{ $workName }}</span></td>
+                    <td class="label"><strong>{!! $line('paymentLabel') !!}</strong><br><span class="sub">{!! $line('paymentWork') !!}</span></td>
                     <td class="equals">=</td>
-                    <td class="amount">Rp {{ $paymentAmount }}</td>
+                    <td class="amount">{!! $line('paymentValue') !!}</td>
                 </tr>
                 <tr>
-                    <td class="label">DPP LAIN (Rp {{ $paymentAmount }} x 11/12)</td>
+                    <td class="label">{!! $line('dppLabel') !!}</td>
                     <td class="equals">=</td>
-                    <td class="amount">Rp {{ $dpp }}</td>
+                    <td class="amount">{!! $line('dppValue') !!}</td>
                 </tr>
                 <tr>
-                    <td class="label">PPN (Rp {{ $dpp }} x {{ $ppnRate }}%)</td>
+                    <td class="label">{!! $line('ppnLabel') !!}</td>
                     <td class="equals">=</td>
-                    <td class="amount">Rp {{ $ppn }}</td>
+                    <td class="amount">{!! $line('ppnValue') !!}</td>
                 </tr>
                 <tr>
-                    <td class="label"><strong>Yang Harus Dibayarkan Termasuk PPN</strong></td>
+                    <td class="label"><strong>{!! $line('totalLabel') !!}</strong></td>
                     <td class="equals">=</td>
-                    <td class="amount"><strong>Rp {{ $total }}</strong></td>
+                    <td class="amount"><strong>{!! $line('totalValue') !!}</strong></td>
                 </tr>
             </table>
 
             <p class="terbilang">
-                <em>Terbilang: ({{ $terbilang }})</em><br>
-                <span class="ppn-note"><em>(Harga tersebut sudah termasuk PPN {{ $ppnRate }}%)</em></span>
+                <em>{!! $line('amountInWords') !!}</em><br>
+                <span class="ppn-note"><em>{!! $line('taxNote') !!}</em></span>
             </p>
         </div>
 
-        <p class="cost-center">
-            Dari tanggal diterbitkannya LHSTP ini, Pembayaran dibebankan kepada Cost Center Nomor : {{ $costCenter }}
-        </p>
+        <p class="cost-center">{!! $line('cost') !!}</p>
     </div>
     <div class="rule-fields"></div>
 </div>
@@ -280,73 +275,49 @@
     <img class="letterhead" src="data:image/png;base64,{{ base64_encode(file_get_contents(resource_path('assets/lhstp-logo.png'))) }}" alt="Logo">
 
     <div class="page-2">
-        <p>Berdasarkan perincian pekerjaan dan perhitungan pembayaran di atas, maka yang bertanda tangan di bawah ini:</p>
+        <p>{!! $line('partiesIntro') !!}</p>
 
-        <table class="parties">
-            <tr>
-                <td class="no">1</td>
-                <td class="label">Nama</td>
-                <td class="colon">:</td>
-                <td><strong>Tb. Benny Kurniawan</strong></td>
-            </tr>
-            <tr>
-                <td class="no"></td>
-                <td class="label">Jabatan</td>
-                <td class="colon">:</td>
-                <td>
-                    IT &amp; Management System Manager <strong>PT Krakatau Sarana Properti</strong> yang dalam hal ini
-                    bertindak untuk dan atas nama <strong>PT Krakatau Sarana Properti</strong> yang selanjutnya disebut
-                    <strong>PIHAK PERTAMA</strong>
-                </td>
-            </tr>
-        </table>
+        @foreach (['first', 'second'] as $party)
+            <table class="parties {{ $loop->last ? 'parties-gap' : '' }}">
+                <tr>
+                    <td class="no">{{ $loop->iteration }}</td>
+                    <td class="label">{!! $line('nameLabel') !!}</td>
+                    <td class="colon">:</td>
+                    <td><strong>{!! $line($party.'Name') !!}</strong></td>
+                </tr>
+                <tr>
+                    <td class="no"></td>
+                    <td class="label">{!! $line('positionLabel') !!}</td>
+                    <td class="colon">:</td>
+                    <td>{!! $runs($party.'Description') !!}</td>
+                </tr>
+            </table>
+        @endforeach
 
-        <table class="parties parties-gap">
-            <tr>
-                <td class="no">2</td>
-                <td class="label">Nama</td>
-                <td class="colon">:</td>
-                <td><strong>{{ $representativeName }}</strong></td>
-            </tr>
-            <tr>
-                <td class="no"></td>
-                <td class="label">Jabatan</td>
-                <td class="colon">:</td>
-                <td>
-                    {{ $representativePosition }} <strong>{{ $vendorName }}</strong> yang dalam hal ini bertindak untuk
-                    dan atas nama <strong>{{ $vendorName }}</strong> yang selanjutnya disebut
-                    <strong>PIHAK KEDUA</strong>
-                </td>
-            </tr>
-        </table>
+        <p class="closing">{!! $line('closing') !!}</p>
 
-        <p class="closing">
-            Demikian Laporan Hasil Serah Terima Pekerjaan ini dibuat dengan sebenarnya untuk dapat
-            dipergunakan sebagaimana mestinya.
-        </p>
-
-        <p class="signature-date">Cilegon, {{ $signatureDate }}</p>
+        <p class="signature-date">{!! $line('signatureLine') !!}</p>
 
         <table class="signatures">
             <tr>
-                <td>PIHAK KEDUA</td>
-                <td>PIHAK PERTAMA</td>
+                <td>{!! $line('secondRole') !!}</td>
+                <td>{!! $line('firstRole') !!}</td>
             </tr>
             <tr>
-                <td>{{ $vendorName }}</td>
-                <td>PT Krakatau Sarana Properti</td>
+                <td>{!! $line('secondCompany') !!}</td>
+                <td>{!! $line('firstCompany') !!}</td>
             </tr>
             <tr>
                 <td class="signature-space"></td>
                 <td class="signature-space"></td>
             </tr>
             <tr>
-                <td><span class="underline-signature">{{ $representativeName }}</span></td>
-                <td><span class="underline-signature">Tb. Benny Kurniawan</span></td>
+                <td><span class="underline-signature">{!! $line('secondName') !!}</span></td>
+                <td><span class="underline-signature">{!! $line('firstName') !!}</span></td>
             </tr>
             <tr>
-                <td>{{ $representativePosition }}</td>
-                <td>IT &amp; Management System Manager</td>
+                <td>{!! $line('secondPosition') !!}</td>
+                <td>{!! $line('firstPosition') !!}</td>
             </tr>
         </table>
     </div>
