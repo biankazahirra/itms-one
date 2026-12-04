@@ -40,9 +40,9 @@
             @endforeach
         </select>
 
-        <div class="flex gap-2 sm:col-span-2 lg:col-span-2">
-            <input type="date" name="end_from" value="{{ $endFrom }}" aria-label="Berakhir dari" class="input">
-            <input type="date" name="end_to" value="{{ $endTo }}" aria-label="Berakhir sampai" class="input">
+        <div class="grid gap-2 min-[400px]:grid-cols-2 sm:col-span-2 lg:col-span-2">
+            <input type="date" name="end_from" value="{{ $endFrom }}" aria-label="Berakhir dari" class="input min-w-0">
+            <input type="date" name="end_to" value="{{ $endTo }}" aria-label="Berakhir sampai" class="input min-w-0">
         </div>
 
         <div class="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
@@ -53,51 +53,62 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto rounded-xl border border-line bg-surface">
-        <table class="min-w-full text-sm">
-            <thead class="bg-app">
-                <tr>
-                    <th scope="col" class="table-head">Nomor PO</th>
-                    <th scope="col" class="table-head">Nama Pekerjaan</th>
-                    <th scope="col" class="table-head">Vendor</th>
-                    <th scope="col" class="table-head">Tanggal Kontrak</th>
-                    <th scope="col" class="table-head">Periode</th>
-                    <th scope="col" class="table-head">Berakhir</th>
-                    <th scope="col" class="table-head text-right">Nilai Kontrak</th>
-                    <th scope="col" class="table-head">Metode</th>
-                    <th scope="col" class="table-head">Status</th>
-                    <th scope="col" class="table-head text-right">Aksi</th>
+    <div class="record-table-shell rounded-xl border border-line bg-surface">
+        <table role="table" aria-label="Daftar kontrak" class="record-table text-sm">
+            <colgroup>
+                <col class="w-[16%]">
+                <col class="w-[23%]">
+                <col class="w-[17%]">
+                <col class="w-[14%]">
+                <col class="w-[18%]">
+                <col class="w-[12%]">
+            </colgroup>
+            <thead role="rowgroup" class="bg-app">
+                <tr role="row">
+                    <th scope="col" role="columnheader" class="table-head">Kontrak</th>
+                    <th scope="col" role="columnheader" class="table-head">Pekerjaan</th>
+                    <th scope="col" role="columnheader" class="table-head">Vendor</th>
+                    <th scope="col" role="columnheader" class="table-head">Periode</th>
+                    <th scope="col" role="columnheader" class="table-head text-right">Nilai Kontrak</th>
+                    <th scope="col" role="columnheader" class="table-head">Status</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-line">
+            <tbody role="rowgroup" class="divide-y divide-line">
                 @forelse ($contracts as $contract)
-                    <tr class="transition-colors duration-150 hover:bg-app/60">
-                        <td class="table-cell font-medium whitespace-nowrap">{{ $contract->po_number }}</td>
-                        <td class="table-cell">
-                            <a href="{{ route('contracts.show', $contract) }}" class="hover:underline">
-                                {{ $contract->work_name }}
-                            </a>
+                    <tr role="row" class="transition-colors duration-150 hover:bg-app/60">
+                        <td role="cell" data-label="Kontrak">
+                            <div>
+                                <a href="{{ route('contracts.show', $contract) }}" class="font-medium hover:underline">{{ $contract->po_number }}</a>
+                                <p class="mt-0.5 text-xs text-muted">{{ \App\Support\Format::tanggal($contract->contract_date) }}</p>
+                            </div>
                         </td>
-                        <td class="table-cell">{{ $contract->vendor?->company_name ?? '—' }}</td>
-                        <td class="table-cell whitespace-nowrap text-muted">{{ \App\Support\Format::tanggal($contract->contract_date) }}</td>
-                        <td class="table-cell whitespace-nowrap text-muted">
-                            {{ \App\Support\Format::tanggal($contract->start_date) }} –
-                            {{ \App\Support\Format::tanggal($contract->end_date) }}
+                        <td role="cell" data-label="Pekerjaan">
+                            <a href="{{ route('contracts.show', $contract) }}" class="hover:underline">{{ $contract->work_name }}</a>
                         </td>
-                        <td class="table-cell whitespace-nowrap text-muted">{{ \App\Support\Format::tanggal($contract->end_date) }}</td>
-                        <td class="table-cell text-right whitespace-nowrap tabular-nums">
-                            {{ \App\Support\Format::rupiah($contract->contract_value, 2) }}
+                        <td role="cell" data-label="Vendor">{{ $contract->vendor?->company_name ?? '—' }}</td>
+                        <td role="cell" data-label="Periode">
+                            <div class="text-muted">
+                                <p>{{ \App\Support\Format::tanggal($contract->start_date) }}</p>
+                                <p class="mt-0.5 text-xs">s.d. {{ \App\Support\Format::tanggal($contract->end_date) }}</p>
+                            </div>
                         </td>
-                        <td class="table-cell whitespace-nowrap">{{ $contract->payment_method }}</td>
-                        <td class="table-cell"><x-document-status :status="$contract->status" /></td>
-                        <td class="table-cell text-right">
-                            <a href="{{ route('contracts.show', $contract) }}"
-                               class="text-sm font-medium text-primary hover:underline">Detail</a>
+                        <td role="cell" class="record-table-value tabular-nums" data-label="Nilai Kontrak">
+                            <div>
+                                {{ \App\Support\Format::rupiah($contract->contract_value, 2) }}
+                                <p class="mt-0.5 text-xs text-muted">{{ $contract->payment_method }}</p>
+                            </div>
+                        </td>
+                        <td role="cell" data-label="Status">
+                            <div class="space-y-1">
+                                <x-document-status :status="$contract->status" />
+                                <a href="{{ route('contracts.show', $contract) }}" class="block text-sm font-medium text-primary hover:underline"
+                                   aria-label="Detail kontrak {{ $contract->po_number }}">Detail</a>
+                            </div>
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="10" class="px-4 py-12 text-center text-muted">
+                    <tr role="row">
+                        <td role="cell" colspan="6" class="px-4 py-12 text-center text-muted">
                             Belum ada kontrak yang cocok dengan filter.
                         </td>
                     </tr>

@@ -24,9 +24,9 @@
             @endforeach
         </select>
 
-        <div class="flex gap-2 lg:col-span-2">
-            <input type="date" name="date_from" value="{{ $dateFrom }}" aria-label="Tanggal dari" class="input">
-            <input type="date" name="date_to" value="{{ $dateTo }}" aria-label="Tanggal sampai" class="input">
+        <div class="grid gap-2 min-[400px]:grid-cols-2 lg:col-span-2">
+            <input type="date" name="date_from" value="{{ $dateFrom }}" aria-label="Tanggal dari" class="input min-w-0">
+            <input type="date" name="date_to" value="{{ $dateTo }}" aria-label="Tanggal sampai" class="input min-w-0">
         </div>
 
         <div class="flex items-center gap-2 sm:col-span-2 lg:col-span-6">
@@ -37,48 +37,58 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto rounded-xl border border-line bg-surface">
-        <table class="min-w-full text-sm">
-            <thead class="bg-app">
-                <tr>
-                    <th scope="col" class="table-head">Nomor LHSTP</th>
-                    <th scope="col" class="table-head">Nama Pekerjaan</th>
-                    <th scope="col" class="table-head">Nomor PO</th>
-                    <th scope="col" class="table-head">Vendor</th>
-                    <th scope="col" class="table-head">Periode Pekerjaan</th>
-                    <th scope="col" class="table-head">Tanggal LHSTP</th>
-                    <th scope="col" class="table-head text-right">Nilai Pembayaran</th>
-                    <th scope="col" class="table-head">Status</th>
-                    <th scope="col" class="table-head text-right">Aksi</th>
+    <div class="record-table-shell rounded-xl border border-line bg-surface">
+        <table role="table" aria-label="Daftar LHSTP" class="record-table text-sm">
+            <colgroup>
+                <col class="w-[16%]">
+                <col class="w-[23%]">
+                <col class="w-[17%]">
+                <col class="w-[14%]">
+                <col class="w-[18%]">
+                <col class="w-[12%]">
+            </colgroup>
+            <thead role="rowgroup" class="bg-app">
+                <tr role="row">
+                    <th scope="col" role="columnheader" class="table-head">LHSTP</th>
+                    <th scope="col" role="columnheader" class="table-head">Pekerjaan</th>
+                    <th scope="col" role="columnheader" class="table-head">Vendor</th>
+                    <th scope="col" role="columnheader" class="table-head">Periode</th>
+                    <th scope="col" role="columnheader" class="table-head text-right">Nilai Pembayaran</th>
+                    <th scope="col" role="columnheader" class="table-head">Status</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-line">
+            <tbody role="rowgroup" class="divide-y divide-line">
                 @forelse ($lhstps as $lhstp)
                     @php($version = $lhstp->currentVersion)
-                    <tr class="transition-colors duration-150 hover:bg-app/60">
-                        <td class="table-cell font-medium whitespace-nowrap">{{ $lhstp->lhstp_number }}</td>
-                        <td class="table-cell">
-                            <a href="{{ route('lhstp.show', $lhstp) }}" class="hover:underline">
-                                {{ $version?->work_name_snapshot ?? '-' }}
-                            </a>
+                    <tr role="row" class="transition-colors duration-150 hover:bg-app/60">
+                        <td role="cell" data-label="LHSTP">
+                            <div>
+                                <a href="{{ route('lhstp.show', $lhstp) }}" class="font-medium hover:underline">{{ $lhstp->lhstp_number }}</a>
+                                <p class="mt-0.5 text-xs text-muted">{{ $version ? \App\Support\Format::tanggal($version->lhstp_date) : '—' }}</p>
+                            </div>
                         </td>
-                        <td class="table-cell whitespace-nowrap">{{ $version?->po_number_snapshot ?? '-' }}</td>
-                        <td class="table-cell">{{ $version?->vendor_name_snapshot ?? '-' }}</td>
-                        <td class="table-cell whitespace-nowrap text-muted">{{ $version?->work_period ?? '-' }}</td>
-                        <td class="table-cell whitespace-nowrap text-muted">
-                            {{ $version ? \App\Support\Format::tanggal($version->lhstp_date) : '-' }}
+                        <td role="cell" data-label="Pekerjaan">
+                            <div>
+                                <a href="{{ route('lhstp.show', $lhstp) }}" class="hover:underline">{{ $version?->work_name_snapshot ?? '—' }}</a>
+                                <p class="mt-0.5 text-xs text-muted">PO {{ $version?->po_number_snapshot ?? '—' }}</p>
+                            </div>
                         </td>
-                        <td class="table-cell text-right tabular-nums">
-                            {{ $version ? \App\Support\Format::rupiah($version->total_payment, 2) : '-' }}
+                        <td role="cell" data-label="Vendor">{{ $version?->vendor_name_snapshot ?? '—' }}</td>
+                        <td role="cell" class="text-muted" data-label="Periode">{{ $version?->work_period ?? '—' }}</td>
+                        <td role="cell" class="record-table-value tabular-nums" data-label="Nilai Pembayaran">
+                            {{ $version ? \App\Support\Format::rupiah($version->total_payment, 2) : '—' }}
                         </td>
-                        <td class="table-cell"><x-document-status :status="$lhstp->status" /></td>
-                        <td class="table-cell text-right whitespace-nowrap">
-                            <a href="{{ route('lhstp.show', $lhstp) }}" class="text-sm font-medium text-primary hover:underline">Detail</a>
+                        <td role="cell" data-label="Status">
+                            <div class="space-y-1">
+                                <x-document-status :status="$lhstp->status" />
+                                <a href="{{ route('lhstp.show', $lhstp) }}" class="block text-sm font-medium text-primary hover:underline"
+                                   aria-label="Detail LHSTP {{ $lhstp->lhstp_number }}">Detail</a>
+                            </div>
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="9" class="px-4 py-8 text-center text-muted">Belum ada LHSTP.</td>
+                    <tr role="row">
+                        <td role="cell" colspan="6" class="px-4 py-8 text-center text-muted">Belum ada LHSTP.</td>
                     </tr>
                 @endforelse
             </tbody>
