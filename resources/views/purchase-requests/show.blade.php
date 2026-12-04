@@ -194,7 +194,7 @@
         </div>
     </section>
 
-    <section class="mt-6 rounded-xl border border-line bg-surface p-6">
+    <section id="tracking-pr" class="mt-6 rounded-xl border border-line bg-surface p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h3 class="text-sm font-semibold uppercase tracking-wide text-muted">Tracking PR</h3>
             <x-document-status :status="$trackingStatus" />
@@ -310,7 +310,10 @@
     </section>
 
     <section class="mt-6 rounded-xl border border-line bg-surface p-6">
-        <h3 class="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">Kontrak/PO Terkait</h3>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-muted">Kontrak/PO Terkait</h3>
+            <a href="{{ route('contracts.create', ['from_pr' => $purchaseRequest->id]) }}" class="btn btn-secondary">Buat Kontrak dari PR</a>
+        </div>
 
         @if ($purchaseRequest->contracts->isEmpty())
             <p class="text-sm text-muted">Belum ada kontrak/PO terkait.</p>

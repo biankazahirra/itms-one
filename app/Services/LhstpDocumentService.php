@@ -98,6 +98,28 @@ class LhstpDocumentService
         return $document;
     }
 
+    public function previewPdf(Lhstp $lhstp, LhstpVersion $version): string
+    {
+        return $this->renderPdf($this->documentText($lhstp, $version));
+    }
+
+    public function hasPaymentTextChanges(Lhstp $lhstp, LhstpVersion $version): bool
+    {
+        if (empty($version->document_text)) {
+            return false;
+        }
+
+        $data = $this->documentText($lhstp, $version);
+
+        foreach (['contractValueText', 'paymentValue', 'dppValue', 'ppnValue', 'totalValue', 'amountInWords'] as $key) {
+            if ($data['text'][$key] !== $data['defaults'][$key]) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function documentText(Lhstp $lhstp, LhstpVersion $version): array
     {
         $data = $this->viewData($lhstp, $version);

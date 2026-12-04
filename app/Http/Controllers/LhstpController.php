@@ -13,6 +13,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\Response;
 
 class LhstpController extends Controller
 {
@@ -111,6 +113,7 @@ class LhstpController extends Controller
             'lhstp' => $lhstp,
             'version' => $lhstp->currentVersion,
             'activityLogs' => $lhstp->activityLogs()->with('user')->limit(20)->get(),
+            'hasPaymentTextChanges' => $lhstp->currentVersion !== null && $this->documents->hasPaymentTextChanges($lhstp, $lhstp->currentVersion),
             'documentsByVersion' => $lhstp->documents()->orderBy('id')->get()->groupBy('version_id'),
         ]);
     }
@@ -183,14 +186,29 @@ class LhstpController extends Controller
             ->with('status', "LHSTP {$lhstp->lhstp_number} dipindahkan ke Recycle Bin.");
     }
 
+    public function previewDraft(Lhstp $lhstp): Response
+    {
+        $version = $lhstp->currentVersion;
+        abort_unless($lhstp->isDraft() && $version !== null && ! $version->isFinal(), 404);
+
+        return response($this->documents->previewPdf($lhstp, $version), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition('inline', "LHSTP-draft-{$lhstp->id}.pdf"),
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function generateDocument(Request $request, Lhstp $lhstp): RedirectResponse
     {
         $data = $request->validate([
             'document_format' => ['required', 'in:PDF,DOCX'],
             'print_pdf' => ['sometimes', 'boolean'],
+            'version_id' => ['sometimes', 'required', 'integer'],
         ]);
 
-        $version = $lhstp->currentVersion;
+        $version = isset($data['version_id'])
+            ? $lhstp->versions()->findOrFail($data['version_id'])
+            : $lhstp->currentVersion;
 
         if ($version === null || ! $version->isFinal()) {
             return back()->withErrors(['document_format' => 'Dokumen hanya dapat dibuat untuk versi Final.']);

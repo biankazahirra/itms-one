@@ -32,6 +32,38 @@ class PaymentStatusCalculator
         return Money::sum($lhstps->map(fn (Lhstp $lhstp): string => $this->finalizedTotal($lhstp))->all());
     }
 
+    public function totalOutstanding(): string
+    {
+        $obligations = Lhstp::query()
+            ->where('lhstps.status', '!=', Lhstp::STATUS_ARCHIVED)
+            ->join('lhstp_versions', function ($join): void {
+                $join->on('lhstp_versions.lhstp_id', '=', 'lhstps.id')
+                    ->whereNotNull('lhstp_versions.finalized_at');
+            })
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('lhstp_versions as newer')
+                    ->whereColumn('newer.lhstp_id', 'lhstp_versions.lhstp_id')
+                    ->whereColumn('newer.version_number', '>', 'lhstp_versions.version_number')
+                    ->whereNotNull('newer.finalized_at');
+            })
+            ->whereHas('contract')
+            ->groupBy('lhstps.contract_id')
+            ->selectRaw('lhstps.contract_id, sum(lhstp_versions.total_payment) as amount')
+            ->pluck('amount', 'contract_id');
+
+        $confirmed = PaymentRecord::query()->where('status', PaymentRecord::STATUS_CONFIRMED)
+            ->whereHas('contract')
+            ->groupBy('contract_id')
+            ->selectRaw('contract_id, sum(payment_amount) as amount')
+            ->pluck('amount', 'contract_id');
+
+        return Money::sum($obligations->map(function ($amount, $contractId) use ($confirmed): string {
+            $remaining = bcsub(Money::scale($amount, 2), Money::scale($confirmed->get($contractId, '0'), 2), 2);
+
+            return bccomp($remaining, '0', 2) > 0 ? $remaining : '0.00';
+        })->all());
+    }
+
     /**
      * Obligation as if one LHSTP no longer contributed its finalized amount.
      */

@@ -6,6 +6,7 @@
     if ($storedTermins === null) {
         $storedTermins = $contract->exists
             ? $contract->termins->map(fn ($termin) => [
+                'id' => $termin->id,
                 'termin_name' => $termin->termin_name,
                 'percentage' => (string) $termin->percentage,
             ])->all()
@@ -211,6 +212,7 @@
                             <tr data-termin-row>
                                 <td class="table-cell text-muted" data-termin-number>{{ $index + 1 }}</td>
                                 <td class="table-cell">
+                                    <input type="hidden" data-termin-field="id" name="termins[{{ $index }}][id]" value="{{ $termin['id'] ?? '' }}">
                                     <input name="termins[{{ $index }}][termin_name]" data-termin-field="termin_name"
                                            type="text" value="{{ $termin['termin_name'] ?? '' }}" maxlength="120"
                                            aria-label="Nama termin {{ $index + 1 }}" class="input">
@@ -298,6 +300,7 @@
         <td class="table-cell text-muted" data-termin-number></td>
         <td class="table-cell">
             <input name="termins[__INDEX__][termin_name]" data-termin-field="termin_name" type="text" maxlength="120" class="input">
+            <input type="hidden" data-termin-field="id" name="termins[__INDEX__][id]" value="">
         </td>
         <td class="table-cell">
             <input name="termins[__INDEX__][percentage]" data-termin-field="percentage" type="number" min="0.0001" max="100" step="0.0001" class="input">

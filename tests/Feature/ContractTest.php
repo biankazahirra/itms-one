@@ -4,6 +4,7 @@ use App\Models\ActivityLog;
 use App\Models\Contract;
 use App\Models\ContractActivityLog;
 use App\Models\ContractAttachment;
+use App\Models\PaymentRecord;
 use App\Models\RecycleBinItem;
 use App\Models\User;
 use App\Models\Vendor;
@@ -323,4 +324,44 @@ it('syncs the contract status from the end date through the service', function (
 
     expect(app(ContractService::class)->syncStatuses())->toBeGreaterThanOrEqual(1)
         ->and($contract->fresh()->status)->toBe(Contract::STATUS_INACTIVE);
+});
+
+it('keeps a referenced termin when editing a contract and validates attempted schedule changes', function () {
+    $payload = contractPayload([
+        'payment_method' => Contract::PAYMENT_TERMIN,
+        'termins' => [
+            ['termin_name' => 'Termin 1', 'percentage' => '40'],
+            ['termin_name' => 'Termin 2', 'percentage' => '60'],
+        ],
+    ]);
+    $this->actingAs($this->user)->post(route('contracts.store'), $payload)->assertRedirect();
+    $contract = Contract::firstOrFail();
+    [$first, $second] = $contract->termins;
+    $contract->payments()->create([
+        'contract_termin_id' => $first->id,
+        'status' => PaymentRecord::STATUS_DRAFT,
+        'payment_date' => '2026-11-17',
+        'payment_amount' => '10000000.00',
+        'payment_reference' => 'Termin 1',
+        'created_by' => $this->user->id,
+    ]);
+
+    $this->put(route('contracts.update', $contract), array_replace($payload, [
+        'work_name' => 'Nama pekerjaan diperbarui',
+        'termins' => [
+            ['id' => $first->id, 'termin_name' => 'Termin 1', 'percentage' => '40'],
+            ['id' => $second->id, 'termin_name' => 'Termin 2 baru', 'percentage' => '60'],
+        ],
+    ]))->assertRedirect(route('contracts.show', $contract));
+
+    expect($contract->fresh()->work_name)->toBe('Nama pekerjaan diperbarui')
+        ->and($contract->termins()->pluck('id')->all())->toBe([$first->id, $second->id])
+        ->and($second->fresh()->termin_name)->toBe('Termin 2 baru');
+
+    $this->put(route('contracts.update', $contract), array_replace($payload, [
+        'termins' => [['id' => $second->id, 'termin_name' => 'Termin 2', 'percentage' => '100']],
+    ]))->assertSessionHasErrors('termins');
+
+    expect($first->fresh()->percentage)->toBe('40.0000')
+        ->and($second->fresh()->percentage)->toBe('60.0000');
 });

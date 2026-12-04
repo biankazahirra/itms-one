@@ -699,3 +699,53 @@ it('opens a finalized LHSTP PDF inline for printing and keeps the download optio
     auth()->logout();
     $this->get($previewUrl)->assertRedirect(route('login'));
 });
+
+it('previews a saved LHSTP draft without filing a generated document, then generates the selected final version', function () {
+    Storage::fake('local');
+
+    $this->actingAs($this->user)->post(route('lhstp.store'), lhstpPayload([
+        'document_text' => ['totalValue' => 'Rp 99.000,00'],
+    ]))->assertRedirect();
+    $lhstp = Lhstp::firstOrFail();
+    $original = $lhstp->currentVersion;
+    $preview = route('lhstp.draft-pdf', $lhstp);
+
+    $this->get(route('lhstp.show', $lhstp))->assertOk()
+        ->assertSee('Pratinjau PDF Draft')
+        ->assertSee('Nominal atau terbilang pada dokumen berbeda dari perhitungan sistem.');
+
+    $response = $this->get($preview)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($response->headers->get('Content-Disposition'))->toStartWith('inline')
+        ->and($response->getContent())->toStartWith('%PDF')
+        ->and($lhstp->documents()->exists())->toBeFalse();
+
+    $this->post(route('lhstp.finalize', $lhstp))->assertRedirect();
+    $this->get($preview)->assertNotFound();
+    $this->post(route('lhstp.revise', $lhstp))->assertRedirect();
+
+    $revision = $lhstp->fresh()->currentVersion;
+    $this->put(route('lhstp.update', $lhstp), lhstpPayload(['lhstp_number' => 'LHSTP/CHANGED']))
+        ->assertSessionHasErrors('lhstp_number');
+    $this->post(route('lhstp.documents.store', $lhstp), [
+        'version_id' => $revision->id,
+        'document_format' => 'PDF',
+    ])->assertSessionHasErrors('document_format');
+
+    $this->post(route('lhstp.documents.store', $lhstp), [
+        'version_id' => $original->id,
+        'document_format' => 'PDF',
+    ])->assertRedirect(route('lhstp.show', $lhstp));
+    expect($lhstp->documents()->sole()->version_id)->toBe($original->id);
+
+    $this->get(route('lhstp.show', $lhstp))
+        ->assertSee('name="version_id" value="'.$original->id.'"', false);
+
+    $other = app(LhstpService::class)->create(lhstpPayload(['lhstp_number' => 'LHSTP/OTHER']), $this->user);
+    $this->post(route('lhstp.documents.store', $other), [
+        'version_id' => $original->id,
+        'document_format' => 'PDF',
+    ])->assertNotFound();
+
+    auth()->logout();
+    $this->get($preview)->assertRedirect(route('login'));
+});

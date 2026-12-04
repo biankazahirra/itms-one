@@ -15,6 +15,7 @@
                     @else
                         <form method="POST" action="{{ route('lhstp.documents.store', $lhstp) }}" target="_blank" rel="noopener">
                             @csrf
+                            <input type="hidden" name="version_id" value="{{ $version->id }}">
                             <input type="hidden" name="document_format" value="PDF">
                             <button type="submit" name="print_pdf" value="1" class="btn btn-secondary">Cetak PDF</button>
                         </form>
@@ -22,6 +23,8 @@
                 @endif
 
                 @if ($lhstp->isDraft())
+                    <a href="{{ route('lhstp.draft-pdf', $lhstp) }}" target="_blank" rel="noopener"
+                       class="btn btn-secondary">Pratinjau PDF Draft</a>
                     <a href="{{ route('lhstp.edit', $lhstp) }}" class="btn btn-secondary">Ubah Draft</a>
 
                     <details class="relative">
@@ -29,6 +32,9 @@
                         <div class="absolute right-0 z-10 mt-2 w-80 rounded-xl border border-line bg-surface p-4 shadow-lg">
                             <p class="text-sm font-medium">Finalisasi LHSTP {{ $lhstp->lhstp_number }}?</p>
                             <p class="mt-1 text-xs text-muted">Versi ini tidak dapat diubah setelah final. Perubahan berikutnya memakai revisi baru.</p>
+                            @if ($hasPaymentTextChanges)
+                                <p class="mt-2 text-xs text-danger">Nominal atau terbilang pada dokumen berbeda dari perhitungan sistem. Periksa pratinjau PDF sebelum finalisasi.</p>
+                            @endif
                             <form method="POST" action="{{ route('lhstp.finalize', $lhstp) }}" class="mt-3 space-y-3">
                                 @csrf
                                 <label class="flex items-start gap-2 text-sm">
@@ -41,6 +47,10 @@
                         </div>
                     </details>
                 @elseif ($lhstp->status === \App\Models\Lhstp::STATUS_FINAL)
+                    @if ($lhstp->contract)
+                        <a href="{{ route('contracts.show', [$lhstp->contract, 'from_lhstp' => $lhstp->id]) }}#catat-pembayaran"
+                           class="btn btn-secondary">Catat Pembayaran</a>
+                    @endif
                     <form method="POST" action="{{ route('lhstp.revise', $lhstp) }}">
                         @csrf
                         <button type="submit" class="btn btn-primary">Buat Revisi</button>
@@ -332,6 +342,7 @@
                                         @unless ($documents->contains('document_format', $format))
                                             <form method="POST" action="{{ route('lhstp.documents.store', $lhstp) }}">
                                                 @csrf
+                                                <input type="hidden" name="version_id" value="{{ $historyVersion->id }}">
                                                 <input type="hidden" name="document_format" value="{{ $format }}">
                                                 <button type="submit" class="text-sm font-medium text-muted hover:underline">
                                                     Buat {{ $format }}

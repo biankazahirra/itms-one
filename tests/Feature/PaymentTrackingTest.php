@@ -436,3 +436,32 @@ it('blocks purging a contract that still has payment records', function () {
     expect(app(RecycleBinService::class)->purgeItem($item))->not->toBeNull()
         ->and(Contract::withTrashed()->find($this->contract->id))->not->toBeNull();
 });
+
+it('separates confirmed cash from the current obligations and exposes payment workflow shortcuts', function () {
+    $lhstp = p13FinalLhstp($this->contract);
+    $otherDraft = app(LhstpService::class)->create(p13LhstpPayload($this->contract, [
+        'lhstp_number' => 'LHSTP/DASH/WAITING',
+    ]), $this->user);
+
+    $this->actingAs($this->user)->get(route('lhstp.show', $lhstp))
+        ->assertOk()->assertSee('Catat Pembayaran');
+
+    $this->get(route('contracts.show', [$this->contract, 'from_lhstp' => $lhstp->id]))
+        ->assertOk()->assertSee($lhstp->lhstp_number);
+
+    p13StorePayment($this->contract, '5000000');
+    $confirmed = PaymentRecord::firstOrFail();
+    $this->post(route('contracts.payments.confirm', [$this->contract, $confirmed]))->assertRedirect();
+    p13StorePayment($this->contract, '1000000', ['payment_reference' => 'TRF/MENUNGGU']);
+
+    $this->get(route('dashboard', ['month' => '2026-11']))
+        ->assertOk()
+        ->assertSee('Rp 11.100.000,00')
+        ->assertSee('Rp 5.000.000,00')
+        ->assertSee('Rp 6.100.000,00')
+        ->assertSee($otherDraft->lhstp_number)
+        ->assertSee('TRF/MENUNGGU');
+
+    app(LhstpService::class)->createRevision($lhstp, $this->user);
+    expect($this->calculator->totalOutstanding())->toBe('6100000.00');
+});

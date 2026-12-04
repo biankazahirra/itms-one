@@ -91,13 +91,65 @@
         </section>
 
         <section class="rounded-xl border border-line bg-surface p-5">
-            <h3 class="text-sm font-semibold">Total Pembayaran LHSTP</h3>
-            <p class="mt-1 text-xs text-muted">Periode {{ $periodLabel }}</p>
-            <p class="mt-4 text-2xl font-semibold tabular-nums">{{ \App\Support\Format::rupiah($summary['total'], 2) }}</p>
-            <p class="mt-1 text-sm text-muted">{{ $summary['count'] }} LHSTP Final</p>
-            <p class="mt-4 text-xs text-muted">Hanya LHSTP berstatus Final yang dihitung, berdasarkan tanggal LHSTP.</p>
+            <dl class="space-y-4">
+                <div>
+                    <dt class="text-sm font-semibold">Nilai LHSTP Final</dt>
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">{{ \App\Support\Format::rupiah($summary['total'], 2) }}</dd>
+                    <dd class="text-xs text-muted">{{ $summary['count'] }} dokumen · {{ $periodLabel }}</dd>
+                </div>
+                <div>
+                    <dt class="text-sm font-semibold">Pembayaran Terkonfirmasi</dt>
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">{{ \App\Support\Format::rupiah($confirmedPayments, 2) }}</dd>
+                    <dd class="text-xs text-muted">Tanggal pembayaran · {{ $periodLabel }}</dd>
+                </div>
+                <div>
+                    <dt class="text-sm font-semibold">Sisa Kewajiban</dt>
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">{{ \App\Support\Format::rupiah($outstanding, 2) }}</dd>
+                    <dd class="text-xs text-muted">Saldo seluruh periode</dd>
+                </div>
+            </dl>
         </section>
     </div>
+
+    <section class="mb-8 rounded-xl border border-line bg-surface p-5">
+        <h3 class="text-sm font-semibold">Perlu Ditindaklanjuti</h3>
+        <div class="mt-4 grid gap-5 md:grid-cols-3">
+            <div>
+                <h4 class="mb-2 text-sm font-medium">PR Final Menunggu Tahap Berikutnya</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['requests'] as $pr)
+                        <li><a href="{{ route('purchase-requests.show', $pr) }}#tracking-pr" class="text-primary hover:underline">{{ $pr->pr_number }}</a></li>
+                    @empty
+                        <li class="text-muted">Tidak ada PR yang menunggu.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h4 class="mb-2 text-sm font-medium">LHSTP Draft</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['lhstps'] as $draft)
+                        <li><a href="{{ route('lhstp.show', $draft) }}" class="text-primary hover:underline">{{ $draft->lhstp_number }}</a></li>
+                    @empty
+                        <li class="text-muted">Tidak ada LHSTP Draft.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h4 class="mb-2 text-sm font-medium">Pembayaran Menunggu Konfirmasi</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['payments'] as $payment)
+                        <li>
+                            <a href="{{ route('contracts.show', $payment->contract) }}#pembayaran-{{ $payment->id }}" class="text-primary hover:underline">
+                                {{ $payment->contract->po_number }} · {{ $payment->payment_reference }}
+                            </a>
+                        </li>
+                    @empty
+                        <li class="text-muted">Tidak ada pembayaran yang menunggu.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
+    </section>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <section class="rounded-xl border border-line bg-surface lg:col-span-2">

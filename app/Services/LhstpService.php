@@ -144,6 +144,12 @@ class LhstpService
                 ]);
             }
 
+            if ($version->version_number > 1 && trim($data['lhstp_number']) !== $lhstp->lhstp_number) {
+                throw ValidationException::withMessages([
+                    'lhstp_number' => 'Nomor LHSTP tetap sama pada revisi.',
+                ]);
+            }
+
             $contract = $this->selectableContract((int) $data['contract_id']);
             $this->assertNumberAvailable($data['lhstp_number'], $lhstp->id);
             $this->assertTerminAvailable($contract, $data['contract_termin_id'] ?? null, $lhstp->id);

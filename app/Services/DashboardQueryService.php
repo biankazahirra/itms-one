@@ -7,7 +7,9 @@ use App\Models\Budget;
 use App\Models\Contract;
 use App\Models\Lhstp;
 use App\Models\LhstpVersion;
+use App\Models\PaymentRecord;
 use App\Models\PurchaseRequest;
+use App\Support\Money;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +28,10 @@ class DashboardQueryService
         'lhstp' => [Lhstp::class, Lhstp::STATUSES],
     ];
 
-    public function __construct(private readonly ContractStatusService $contractStatus) {}
+    public function __construct(
+        private readonly ContractStatusService $contractStatus,
+        private readonly PaymentStatusCalculator $payments,
+    ) {}
 
     /**
      * @return array<string, array<string, int>>
@@ -83,6 +88,35 @@ class DashboardQueryService
         return [
             'count' => (int) (clone $query)->count('lhstp_versions.id'),
             'total' => number_format((float) $query->sum('lhstp_versions.total_payment'), 2, '.', ''),
+        ];
+    }
+
+    public function confirmedPayments(DateTimeInterface $from, DateTimeInterface $to): string
+    {
+        return Money::sum(PaymentRecord::query()
+            ->where('status', PaymentRecord::STATUS_CONFIRMED)
+            ->whereDate('payment_date', '>=', $from)
+            ->whereDate('payment_date', '<=', $to)
+            ->whereHas('contract')
+            ->pluck('payment_amount')
+            ->all());
+    }
+
+    public function totalOutstanding(): string
+    {
+        return $this->payments->totalOutstanding();
+    }
+
+    public function workQueue(int $limit = 5): array
+    {
+        return [
+            'requests' => PurchaseRequest::query()->where('status', PurchaseRequest::STATUS_FINAL)
+                ->whereDoesntHave('stageUpdates', fn ($query) => $query->where('stage', PrTrackingService::STAGES[4]))
+                ->oldest('updated_at')->orderBy('id')->limit($limit)->get(),
+            'lhstps' => Lhstp::query()->where('status', Lhstp::STATUS_DRAFT)
+                ->oldest('updated_at')->orderBy('id')->limit($limit)->get(),
+            'payments' => PaymentRecord::query()->where('status', PaymentRecord::STATUS_DRAFT)
+                ->whereHas('contract')->with('contract')->oldest('payment_date')->orderBy('id')->limit($limit)->get(),
         ];
     }
 

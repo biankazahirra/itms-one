@@ -105,5 +105,6 @@ Route::middleware('auth')->group(function () {
     Route::post('lhstp/{lhstp}/finalize', [LhstpController::class, 'finalize'])->name('lhstp.finalize');
     Route::post('lhstp/{lhstp}/revise', [LhstpController::class, 'revise'])->name('lhstp.revise');
     Route::post('lhstp/{lhstp}/archive', [LhstpController::class, 'archive'])->name('lhstp.archive');
+    Route::get('lhstp/{lhstp}/draft-pdf', [LhstpController::class, 'previewDraft'])->name('lhstp.draft-pdf');
     Route::post('lhstp/{lhstp}/documents', [LhstpController::class, 'generateDocument'])->name('lhstp.documents.store');
 });

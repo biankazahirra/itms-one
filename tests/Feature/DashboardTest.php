@@ -97,6 +97,8 @@ it('counts records by status for every module', function () {
 });
 
 it('lists only non archived contracts ending within the next 30 days', function () {
+    $this->travelTo('2026-11-17 10:00:00');
+
     $soon = dashboardContract(['po_number' => 'PO/SOON/001', 'end_date' => now()->addDays(10)->toDateString()]);
     dashboardContract(['po_number' => 'PO/LATER/001', 'end_date' => now()->addDays(60)->toDateString()]);
     dashboardContract(['po_number' => 'PO/PAST/001', 'end_date' => now()->subDays(2)->toDateString()]);
@@ -141,7 +143,10 @@ it('renders the dashboard with summaries, ending contracts, activity, and quick 
         ->assertSee('Ringkasan Status')
         ->assertSee('Kontrak Berakhir dalam 30 Hari')
         ->assertSee('PO/ENDING/001')
-        ->assertSee('Total Pembayaran LHSTP')
+        ->assertSee('Nilai LHSTP Final')
+        ->assertSee('Pembayaran Terkonfirmasi')
+        ->assertSee('Sisa Kewajiban')
+        ->assertSee('Perlu Ditindaklanjuti')
         ->assertSee('Rp 13.320.000,00')
         ->assertSee('Aktivitas Terbaru')
         ->assertSee('Buat PR')
@@ -163,6 +168,8 @@ it('supports a custom date range for the payment summary', function () {
 });
 
 it('shows empty states when the dashboard has no data', function () {
+    $this->travelTo('2026-11-17 10:00:00');
+
     $this->actingAs($this->user)
         ->get(route('dashboard'))
         ->assertOk()

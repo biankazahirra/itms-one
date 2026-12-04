@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Contract;
 use App\Models\ContractActivityLog;
 use App\Models\ContractAttachment;
+use App\Models\LhstpVersionTermin;
+use App\Models\PaymentRecord;
 use App\Models\User;
 use App\Support\Money;
 use Carbon\Carbon;
@@ -125,13 +127,7 @@ class ContractService
                 'updated_by' => $actor->id,
             ])->save();
 
-            // Termins consumed by a Final LHSTP are guarded once the LHSTP
-            // module lands; until then the schedule is simply replaced.
-            $contract->termins()->delete();
-
-            foreach ($payment['termins'] as $row) {
-                $contract->termins()->create($row);
-            }
+            $this->updateTermins($contract, $payment['termins'], array_values($data['termins'] ?? []));
 
             $this->storeAttachments($contract, $attachments, $actor);
 
@@ -391,6 +387,61 @@ class ContractService
             : [];
 
         return ['monthly' => $monthly, 'full' => $full, 'termins' => $terminRows];
+    }
+
+    private function updateTermins(Contract $contract, array $rows, array $submittedRows): void
+    {
+        $existing = $contract->termins()->lockForUpdate()->get();
+        $byId = $existing->keyBy('id');
+        $protected = LhstpVersionTermin::query()->whereIn('contract_termin_id', $byId->keys())->pluck('contract_termin_id')
+            ->merge(PaymentRecord::query()->whereIn('contract_termin_id', $byId->keys())->pluck('contract_termin_id'))
+            ->flip();
+
+        $kept = [];
+        foreach ($rows as $index => $row) {
+            $submitted = $submittedRows[$index];
+            $id = $submitted['id'] ?? null;
+            $termin = $byId->get($id);
+
+            if ($id !== null && ($termin === null || isset($kept[$id]))) {
+                throw ValidationException::withMessages(['termins' => 'Jadwal termin telah berubah. Muat ulang kontrak sebelum menyimpan.']);
+            }
+
+            // Older forms omitted row IDs. Keep a row when its original values match.
+            if (! array_key_exists('id', $submitted)) {
+                $termin = $existing->first(fn ($candidate) => ! isset($kept[$candidate->id])
+                    && (int) $candidate->sort_order === $row['sort_order']
+                    && $candidate->termin_name === $row['termin_name']
+                    && $candidate->percentage === $row['percentage']
+                    && $candidate->nominal_amount === $row['nominal_amount']);
+            }
+
+            if ($termin === null) {
+                $contract->termins()->create($row);
+
+                continue;
+            }
+
+            $termin->fill($row);
+            if ($protected->has($termin->id) && $termin->isDirty(['termin_name', 'percentage', 'nominal_amount'])) {
+                throw ValidationException::withMessages(['termins' => "Termin {$termin->getOriginal('termin_name')} sudah dirujuk LHSTP atau pembayaran. Nama, persentase, dan nominalnya harus dipertahankan."]);
+            }
+
+            $termin->save();
+            $kept[$termin->id] = true;
+        }
+
+        foreach ($existing as $termin) {
+            if (isset($kept[$termin->id])) {
+                continue;
+            }
+
+            if ($protected->has($termin->id)) {
+                throw ValidationException::withMessages(['termins' => "Termin {$termin->termin_name} sudah dirujuk LHSTP atau pembayaran dan tidak dapat dihapus."]);
+            }
+
+            $termin->delete();
+        }
     }
 
     /**

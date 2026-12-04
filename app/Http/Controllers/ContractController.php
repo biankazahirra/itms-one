@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Contract;
 use App\Models\ContractAttachment;
+use App\Models\Lhstp;
 use App\Models\PurchaseRequest;
 use App\Models\Vendor;
 use App\Services\ContractService;
@@ -67,12 +68,18 @@ class ContractController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $purchaseRequests = $this->purchaseRequests();
+        $source = $purchaseRequests->find($request->integer('from_pr'));
+
         return view('contracts.create', [
             'vendors' => Vendor::query()->where('is_active', true)->orderBy('company_name')->get(),
-            'purchaseRequests' => $this->purchaseRequests(),
-            'contract' => new Contract,
+            'purchaseRequests' => $purchaseRequests,
+            'contract' => new Contract([
+                'purchase_request_id' => $source?->id,
+                'work_name' => $source?->currentVersion?->subject,
+            ]),
         ]);
     }
 
@@ -91,7 +98,7 @@ class ContractController extends Controller
             ->with('status', "Kontrak {$contract->po_number} berhasil disimpan.");
     }
 
-    public function show(Contract $contract): View
+    public function show(Request $request, Contract $contract): View
     {
         $this->status->sync($contract);
 
@@ -107,8 +114,14 @@ class ContractController extends Controller
             'payments.evidences.uploader',
         ]);
 
+        $fromLhstp = $request->integer('from_lhstp');
+        $paymentLhstp = $fromLhstp > 0
+            ? $contract->lhstps()->where('status', Lhstp::STATUS_FINAL)->with('currentVersion.termin')->find($fromLhstp)
+            : null;
+
         return view('contracts.show', [
             'contract' => $contract,
+            'paymentLhstp' => $paymentLhstp,
             'activityLogs' => $contract->activityLogs()->with('user')->limit(30)->get(),
             'paymentSummary' => [
                 'status' => $this->paymentStatus->status($contract),
@@ -273,6 +286,7 @@ class ContractController extends Controller
             'monthly_payment_amount' => ['nullable', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999999', 'required_if:payment_method,'.Contract::PAYMENT_MONTHLY],
             'full_financing_amount' => ['nullable', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999999', 'required_if:payment_method,'.Contract::PAYMENT_FULL],
             'termins' => ['nullable', 'array', 'min:1', 'required_if:payment_method,'.Contract::PAYMENT_TERMIN],
+            'termins.*.id' => ['nullable', 'integer', 'min:1', 'distinct'],
             'termins.*.termin_name' => ['required_with:termins', 'string', 'max:120'],
             'termins.*.percentage' => ['required_with:termins', 'numeric', 'gt:0', 'decimal:0,4', 'max:100'],
             'attachments' => ['nullable', 'array'],

@@ -6,7 +6,7 @@
     };
 @endphp
 
-<section class="mt-6 rounded-xl border border-line bg-surface p-6">
+<section id="pembayaran" class="mt-6 rounded-xl border border-line bg-surface p-6">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-sm font-semibold uppercase tracking-wide text-muted">Pembayaran</h3>
         <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {{ $statusClass }}">
@@ -21,7 +21,7 @@
             <dd class="mt-1 text-sm font-semibold tabular-nums">{{ \App\Support\Format::rupiah($paymentSummary['obligation'], 2) }}</dd>
         </div>
         <div class="rounded-lg border border-line bg-app px-4 py-3">
-            <dt class="text-xs text-muted">Total Confirmed</dt>
+            <dt class="text-xs text-muted">Pembayaran Terkonfirmasi</dt>
             <dd class="mt-1 text-sm font-semibold tabular-nums">{{ \App\Support\Format::rupiah($paymentSummary['paid'], 2) }}</dd>
         </div>
         <div class="rounded-lg border border-line bg-app px-4 py-3">
@@ -61,7 +61,7 @@
         @else
             <ul class="divide-y divide-line rounded-lg border border-line">
                 @foreach ($contract->payments as $payment)
-                    <li class="px-4 py-3 text-sm">
+                    <li id="pembayaran-{{ $payment->id }}" class="px-4 py-3 text-sm">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <p class="font-medium">
@@ -152,7 +152,14 @@
         @endif
     </div>
 
-    <form method="POST" action="{{ route('contracts.payments.store', $contract) }}" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    @if ($paymentLhstp)
+        <p class="mt-5 text-sm">
+            Catat pembayaran untuk kontrak dari <a href="{{ route('lhstp.show', $paymentLhstp) }}" class="font-medium text-primary hover:underline">{{ $paymentLhstp->lhstp_number }}</a>.
+            Nilai LHSTP {{ \App\Support\Format::rupiah($paymentLhstp->currentVersion?->total_payment, 2) }}. Masukkan nominal yang benar-benar dibayar.
+        </p>
+    @endif
+
+    <form id="catat-pembayaran" method="POST" action="{{ route('contracts.payments.store', $contract) }}" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         @csrf
         <x-field name="payment_date" label="Tanggal pembayaran" required>
             <input id="payment_date" name="payment_date" type="date" required value="{{ old('payment_date', now()->format('Y-m-d')) }}"
@@ -164,7 +171,7 @@
                 <select id="contract_termin_id" name="contract_termin_id" class="input input-select">
                     <option value="">Tanpa termin</option>
                     @foreach ($contract->termins as $termin)
-                        <option value="{{ $termin->id }}" @selected((string) old('contract_termin_id') === (string) $termin->id)>
+                        <option value="{{ $termin->id }}" @selected((string) old('contract_termin_id', $paymentLhstp?->currentVersion?->termin?->contract_termin_id) === (string) $termin->id)>
                             {{ $termin->termin_name }}
                         </option>
                     @endforeach

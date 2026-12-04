@@ -211,3 +211,15 @@ it('allows permanent PR deletion after all contracts are unlinked without cascad
 
     expect(ActivityLog::where('entity_type', 'contract')->where('action', 'unlinked')->count())->toBe(1);
 });
+
+it('prefills a contract from the linked PR creation shortcut', function () {
+    $this->actingAs($this->user)
+        ->get(route('purchase-requests.show', $this->purchaseRequest))
+        ->assertOk()
+        ->assertSee('Buat Kontrak dari PR');
+
+    $this->get(route('contracts.create', ['from_pr' => $this->purchaseRequest->id]))
+        ->assertOk()
+        ->assertViewHas('contract', fn (Contract $contract) => $contract->purchase_request_id === $this->purchaseRequest->id
+            && $contract->work_name === $this->purchaseRequest->currentVersion->subject);
+});

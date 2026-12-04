@@ -55,7 +55,8 @@
 
             <x-field name="lhstp_number" label="Nomor LHSTP" required help="Unik antar LHSTP. Revisi memakai nomor yang sama.">
                 <input id="lhstp_number" name="lhstp_number" type="text" required maxlength="100"
-                       value="{{ old('lhstp_number', $lhstp->lhstp_number) }}"
+                       @if ($version?->version_number > 1) readonly @endif
+                       value="{{ $version?->version_number > 1 ? $lhstp->lhstp_number : old('lhstp_number', $lhstp->lhstp_number) }}"
                        @error('lhstp_number') aria-invalid="true" aria-describedby="lhstp_number-error" @enderror
                        class="input @error('lhstp_number') input-error @enderror">
             </x-field>
