@@ -11,25 +11,25 @@
                     @php($currentPdf = $documentsByVersion->get($version->id)?->firstWhere('document_format', \App\Models\GeneratedDocument::FORMAT_PDF))
                     @if ($currentPdf)
                         <a href="{{ route('documents.lhstp-pdf', $currentPdf) }}" target="_blank" rel="noopener"
-                           class="btn btn-secondary">Cetak PDF</a>
+                           class="btn btn-primary">Cetak PDF</a>
                     @else
                         <form method="POST" action="{{ route('lhstp.documents.store', $lhstp) }}" target="_blank" rel="noopener">
                             @csrf
                             <input type="hidden" name="version_id" value="{{ $version->id }}">
                             <input type="hidden" name="document_format" value="PDF">
-                            <button type="submit" name="print_pdf" value="1" class="btn btn-secondary">Cetak PDF</button>
+                            <button type="submit" name="print_pdf" value="1" class="btn btn-primary">Cetak PDF</button>
                         </form>
                     @endif
                 @endif
 
                 @if ($lhstp->isDraft())
-                    <a href="{{ route('lhstp.draft-pdf', $lhstp) }}" target="_blank" rel="noopener"
-                       class="btn btn-secondary">Pratinjau PDF Draft</a>
                     <a href="{{ route('lhstp.edit', $lhstp) }}" class="btn btn-secondary">Ubah Draft</a>
+                    <a href="{{ route('lhstp.draft-pdf', $lhstp) }}" target="_blank" rel="noopener"
+                       class="btn btn-primary">Pratinjau PDF Draft</a>
 
-                    <details class="relative">
-                        <summary class="btn btn-primary cursor-pointer list-none">Finalisasi</summary>
-                        <div class="absolute right-0 z-10 mt-2 w-80 rounded-xl border border-line bg-surface p-4 shadow-lg">
+                    <details class="relative max-sm:w-full">
+                        <summary class="btn btn-secondary cursor-pointer list-none">Finalisasi</summary>
+                        <div class="mt-2 rounded-xl sm:absolute sm:right-0 sm:z-10 sm:w-80 border border-line bg-surface p-4 shadow-lg">
                             <p class="text-sm font-medium">Finalisasi LHSTP {{ $lhstp->lhstp_number }}?</p>
                             <p class="mt-1 text-xs text-muted">Versi ini tidak dapat diubah setelah final. Perubahan berikutnya memakai revisi baru.</p>
                             @if ($hasPaymentTextChanges)
@@ -53,12 +53,12 @@
                     @endif
                     <form method="POST" action="{{ route('lhstp.revise', $lhstp) }}">
                         @csrf
-                        <button type="submit" class="btn btn-primary">Buat Revisi</button>
+                        <button type="submit" class="btn btn-secondary">Buat Revisi</button>
                     </form>
 
-                    <details class="relative">
+                    <details class="relative max-sm:w-full">
                         <summary class="btn btn-secondary cursor-pointer list-none">Arsipkan</summary>
-                        <div class="absolute right-0 z-10 mt-2 w-72 rounded-xl border border-line bg-surface p-4 shadow-lg">
+                        <div class="mt-2 rounded-xl sm:absolute sm:right-0 sm:z-10 sm:w-72 border border-line bg-surface p-4 shadow-lg">
                             <p class="text-sm font-medium">Arsipkan LHSTP ini?</p>
                             <p class="mt-1 text-xs text-muted">LHSTP tetap tersimpan dan tidak dapat dihapus permanen.</p>
                             <form method="POST" action="{{ route('lhstp.archive', $lhstp) }}" class="mt-3">
@@ -70,9 +70,9 @@
                 @endif
 
                 @if ($lhstp->canBeDeleted())
-                    <details class="relative">
+                    <details class="relative max-sm:w-full">
                         <summary class="btn btn-secondary cursor-pointer list-none text-danger">Hapus</summary>
-                        <div class="absolute right-0 z-10 mt-2 w-72 rounded-xl border border-line bg-surface p-4 shadow-lg">
+                        <div class="mt-2 rounded-xl sm:absolute sm:right-0 sm:z-10 sm:w-72 border border-line bg-surface p-4 shadow-lg">
                             <p class="text-sm font-medium">Hapus LHSTP {{ $lhstp->lhstp_number }}?</p>
                             <p class="mt-1 text-xs text-muted">LHSTP dipindahkan ke Recycle Bin.</p>
                             <form method="POST" action="{{ route('lhstp.destroy', $lhstp) }}" class="mt-3">

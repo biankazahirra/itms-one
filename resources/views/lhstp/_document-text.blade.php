@@ -6,7 +6,7 @@
 
 <details id="lhstp-document-text" class="rounded-xl border border-line bg-surface p-6"
          data-preview-url="{{ route('lhstp.document-text') }}" @if (old('document_text') !== null || $errors->has('document_text.*')) open @endif>
-    <summary class="cursor-pointer text-sm font-semibold uppercase tracking-wide text-muted">Isi Dokumen LHSTP</summary>
+    <summary class="cursor-pointer text-sm font-semibold uppercase tracking-wide text-muted">Isi Dokumen LHSTP (Opsional)</summary>
 
     <input type="hidden" name="document_text_present" value="1">
 
@@ -34,7 +34,7 @@
                         @endphp
                         <div class="{{ strlen($fields[$key][1]) > 100 ? 'sm:col-span-2' : '' }}">
                             <label for="{{ $id }}" class="mb-1 block text-sm font-medium">{{ $label }}</label>
-                            <textarea id="{{ $id }}" rows="{{ strlen($fields[$key][1]) > 100 ? 3 : 2 }}"
+                            <textarea id="{{ $id }}" rows="{{ strlen($fields[$key][1]) > 100 ? 5 : 3 }}"
                                       maxlength="2000" class="input @error('document_text.'.$key) input-error @enderror"
                                       data-document-field="{{ $key }}" data-document-name="{{ $name }}"
                                       @if ($isCustom) name="{{ $name }}" @endif>{{ $isCustom ? $savedText : '' }}</textarea>
@@ -114,7 +114,7 @@
         }
 
         form.addEventListener('change', (event) => {
-            if (loaded && !editor.contains(event.target)) {
+            if (loaded && event.target.name && !editor.contains(event.target)) {
                 loaded = false;
                 status.textContent = 'Data form berubah. Muat ulang untuk melihat teks otomatis terbaru.';
             }

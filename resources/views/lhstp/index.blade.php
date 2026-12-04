@@ -13,7 +13,7 @@
     <x-session-alerts />
 
     <form method="GET" action="{{ route('lhstp.index') }}"
-          class="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          class="mb-4 grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <input type="search" name="q" value="{{ $search }}" placeholder="Cari nomor, pekerjaan, PO, atau vendor"
                aria-label="Cari LHSTP" class="input lg:col-span-2">
 
@@ -25,8 +25,14 @@
         </select>
 
         <div class="grid gap-2 min-[400px]:grid-cols-2 lg:col-span-2">
-            <input type="date" name="date_from" value="{{ $dateFrom }}" aria-label="Tanggal dari" class="input min-w-0">
-            <input type="date" name="date_to" value="{{ $dateTo }}" aria-label="Tanggal sampai" class="input min-w-0">
+            <label for="lhstp-date-from" class="grid gap-1 text-xs font-medium text-muted">
+                Tanggal LHSTP dari
+                <input id="lhstp-date-from" type="date" name="date_from" value="{{ $dateFrom }}" class="input min-w-0">
+            </label>
+            <label for="lhstp-date-to" class="grid gap-1 text-xs font-medium text-muted">
+                Tanggal LHSTP sampai
+                <input id="lhstp-date-to" type="date" name="date_to" value="{{ $dateTo }}" class="input min-w-0">
+            </label>
         </div>
 
         <div class="flex items-center gap-2 sm:col-span-2 lg:col-span-6">
@@ -36,6 +42,18 @@
             @endif
         </div>
     </form>
+
+    @php
+        $activeFilters = array_filter([
+            $search !== '' ? 'Pencarian: '.$search : null,
+            $status !== '' ? 'Status: '.$status : null,
+            $dateFrom !== '' ? 'Dari: '.$dateFrom : null,
+            $dateTo !== '' ? 'Sampai: '.$dateTo : null,
+        ]);
+    @endphp
+    @if ($activeFilters)
+        <p class="mb-3 text-sm break-words text-muted">Filter aktif · {{ implode(' · ', $activeFilters) }}</p>
+    @endif
 
     <div class="record-table-shell rounded-xl border border-line bg-surface">
         <table role="table" aria-label="Daftar LHSTP" class="record-table text-sm">

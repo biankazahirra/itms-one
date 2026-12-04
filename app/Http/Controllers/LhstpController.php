@@ -60,20 +60,14 @@ class LhstpController extends Controller
 
     public function create(Request $request): View
     {
-        $contract = null;
-        $prefill = [];
+        $contractId = $request->integer('contract_id');
+        $contract = $contractId > 0 ? Contract::find($contractId) : null;
 
-        if ($request->integer('contract_id') > 0) {
-            $contract = Contract::query()->with('vendor')->find($request->integer('contract_id'));
-
-            if ($contract !== null && $contract->isSelectableForLhstp()) {
-                $prefill = $this->lhstps->prefill($contract);
-            } else {
-                $contract = null;
-            }
+        if ($contract && ! $contract->isSelectableForLhstp()) {
+            $contract = null;
         }
 
-        return view('lhstp.create', $this->formData($contract, $prefill, new Lhstp));
+        return view('lhstp.create', $this->formData($contract, $this->lhstps->prefill($contract), new Lhstp));
     }
 
     public function documentTextPreview(Request $request): JsonResponse
@@ -231,27 +225,21 @@ class LhstpController extends Controller
      */
     private function formData(?Contract $contract, array $prefill, Lhstp $lhstp, ?LhstpVersion $version = null): array
     {
+        $contracts = Contract::query()
+            ->with(['vendor', 'termins'])
+            ->notArchived()
+            ->orderBy('po_number')
+            ->get();
+
         return [
             'lhstp' => $lhstp,
             'version' => $version,
             'selectedContract' => $contract,
             'prefill' => $prefill,
-            'contracts' => Contract::query()
-                ->with(['vendor', 'termins'])
-                ->where('status', '!=', Contract::STATUS_ARCHIVED)
-                ->orderBy('po_number')
-                ->get(),
-            'termins' => Contract::query()
-                ->with('termins')
-                ->get()
-                ->mapWithKeys(fn (Contract $item) => [
-                    $item->id => $item->termins->map(fn ($termin) => [
-                        'id' => $termin->id,
-                        'name' => $termin->termin_name,
-                        'nominal' => (string) $termin->nominal_amount,
-                    ])->all(),
-                ])
-                ->all(),
+            'contracts' => $contracts,
+            'contractDefaults' => $contracts->mapWithKeys(fn (Contract $item) => [
+                $item->id => $this->lhstps->paymentDefaults($item),
+            ]),
         ];
     }
 

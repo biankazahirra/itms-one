@@ -29,27 +29,46 @@
 
         <div class="grid gap-5 sm:grid-cols-2">
             <div class="sm:col-span-2">
+                <div id="contract-search-group" class="mb-3" hidden>
+                    <label for="contract-search" class="mb-1.5 block text-sm font-medium">Cari kontrak</label>
+                    <input id="contract-search" type="search" placeholder="Nomor PO, pekerjaan, atau vendor"
+                           class="input" aria-controls="contract_id">
+                    <p id="contract-search-status" class="mt-1 text-xs text-muted" role="status" hidden></p>
+                </div>
                 <x-field name="contract_id" label="Kontrak" required
-                         help="Kontrak Arsip tidak dapat dipilih. Kontrak Nonaktif tetap dapat dipakai.">
+                         help="Kontrak Aktif dan Nonaktif dapat dipilih.">
                     <select id="contract_id" name="contract_id" required
-                            @if ($version === null && ! $lhstp->exists) onchange="if (this.value) { window.location = '{{ route('lhstp.create') }}?contract_id=' + this.value; }" @endif
                             @error('contract_id') aria-invalid="true" aria-describedby="contract_id-error" @enderror
                             class="input input-select @error('contract_id') input-error @enderror">
                         <option value="">Pilih kontrak</option>
                         @foreach ($contracts as $contract)
-                            <option value="{{ $contract->id }}" @selected($contractId === (string) $contract->id)>
+                            @php
+                                $contractSummary = implode(' · ', array_filter([
+                                    $contract->vendor?->company_name,
+                                    'Nilai kontrak '.\App\Support\Format::rupiah($contract->contract_value, 2),
+                                    $contract->ppn_status,
+                                    'Pembayaran '.$contract->payment_method,
+                                ]));
+                            @endphp
+                            <option value="{{ $contract->id }}"
+                                    data-po-number="{{ $contract->po_number }}"
+                                    data-po-date="{{ $contract->contract_date?->format('Y-m-d') }}"
+                                    data-payment-method="{{ $contract->payment_method }}"
+                                    data-payment-amount="{{ $contractDefaults[$contract->id]['payment_amount'] }}"
+                                    data-payment-terms="{{ $contractDefaults[$contract->id]['payment_terms'] }}"
+                                    data-summary="{{ $contractSummary }}"
+                                    @selected($contractId === (string) $contract->id)>
                                 {{ $contract->po_number }} — {{ $contract->work_name }} ({{ $contract->vendor?->company_name }})
                             </option>
                         @endforeach
                     </select>
-                    @if ($selected)
-                        <p class="mt-2 text-xs text-muted">
-                            {{ $selected->vendor?->company_name }} &middot;
-                            Nilai kontrak {{ \App\Support\Format::rupiah($selected->contract_value, 2) }} &middot;
-                            {{ $selected->ppn_status }} &middot;
-                            Pembayaran {{ $selected->payment_method }}
-                        </p>
-                    @endif
+                    <p id="selected-contract-summary" class="mt-2 text-xs text-muted" role="status" @if (! $selected) hidden @endif>
+                        @if ($selected)
+                            {{ $selected->vendor?->company_name }} ·
+                            Nilai kontrak {{ \App\Support\Format::rupiah($selected->contract_value, 2) }} ·
+                            {{ $selected->ppn_status }} · Pembayaran {{ $selected->payment_method }}
+                        @endif
+                    </p>
                 </x-field>
             </div>
 
@@ -85,23 +104,24 @@
                        class="input @error('signature_date') input-error @enderror">
             </x-field>
 
-            <x-field name="contract_termin_id" label="Termin Kontrak"
-                     help="Wajib untuk kontrak dengan metode pembayaran Termin.">
-                <select id="contract_termin_id" name="contract_termin_id"
-                        @error('contract_termin_id') aria-invalid="true" aria-describedby="contract_termin_id-error" @enderror
-                        class="input input-select @error('contract_termin_id') input-error @enderror">
-                    <option value="">Tanpa termin</option>
-                    @foreach ($termins as $contractKey => $contractTermins)
-                        @foreach ($contractTermins as $termin)
-                            <option value="{{ $termin['id'] }}"
-                                    data-contract="{{ $contractKey }}"
-                                    @selected((string) $terminId === (string) $termin['id'])>
-                                {{ $termin['name'] }} — {{ \App\Support\Format::rupiah($termin['nominal'], 2) }}
-                            </option>
+            <div id="contract-termin-field">
+                <x-field name="contract_termin_id" label="Termin Kontrak"
+                         help="Wajib untuk kontrak dengan metode pembayaran Termin.">
+                    <select id="contract_termin_id" name="contract_termin_id"
+                            @error('contract_termin_id') aria-invalid="true" aria-describedby="contract_termin_id-error" @enderror
+                            class="input input-select @error('contract_termin_id') input-error @enderror">
+                        <option value="">Pilih termin</option>
+                        @foreach ($contracts as $contract)
+                            @foreach ($contract->termins as $termin)
+                                <option value="{{ $termin->id }}" data-contract="{{ $contract->id }}"
+                                        @selected((string) $terminId === (string) $termin->id)>
+                                    {{ $termin->termin_name }} — {{ \App\Support\Format::rupiah($termin->nominal_amount, 2) }}
+                                </option>
+                            @endforeach
                         @endforeach
-                    @endforeach
-                </select>
-            </x-field>
+                    </select>
+                </x-field>
+            </div>
         </div>
     </section>
 
@@ -130,8 +150,8 @@
         <div class="grid gap-5 sm:grid-cols-2">
             <x-field name="reference_document_type" label="Jenis Dokumen Referensi" required>
                 <select id="reference_document_type" name="reference_document_type" required
-                        data-po-number="{{ $selectedContract?->po_number }}"
-                        data-po-date="{{ $selectedContract?->contract_date?->format('Y-m-d') }}"
+                        data-po-number="{{ $selected?->po_number }}"
+                        data-po-date="{{ $selected?->contract_date?->format('Y-m-d') }}"
                         class="input input-select @error('reference_document_type') input-error @enderror">
                     @foreach ($types as $type)
                         <option value="{{ $type }}" @selected($referenceType === $type)>{{ $type }}</option>
@@ -139,12 +159,14 @@
                 </select>
             </x-field>
 
-            <x-field name="reference_document_name" label="Nama Dokumen Lainnya"
-                     help="Wajib bila jenis dokumen adalah Dokumen Lainnya.">
-                <input id="reference_document_name" name="reference_document_name" type="text" maxlength="200"
-                       value="{{ $field('reference_document_name') }}"
-                       class="input @error('reference_document_name') input-error @enderror">
-            </x-field>
+            <div id="reference-name-field">
+                <x-field name="reference_document_name" label="Nama Dokumen Lainnya"
+                         help="Wajib bila jenis dokumen adalah Dokumen Lainnya.">
+                    <input id="reference_document_name" name="reference_document_name" type="text" maxlength="200"
+                           value="{{ $field('reference_document_name') }}"
+                           class="input @error('reference_document_name') input-error @enderror">
+                </x-field>
+            </div>
 
             <x-field name="reference_document_number" label="Nomor Dokumen Referensi" required>
                 <input id="reference_document_number" name="reference_document_number" type="text" required maxlength="150"
@@ -200,10 +222,12 @@
         @enderror
     </section>
 
-    <section class="rounded-xl border border-line bg-surface p-6">
-        <h3 class="mb-5 text-sm font-semibold uppercase tracking-wide text-muted">Kesimpulan dan Ketentuan Pembayaran</h3>
+    <details class="rounded-xl border border-line bg-surface p-6"
+             @if ($errors->hasAny(['work_conclusion', 'payment_terms'])) open @endif>
+        <summary class="cursor-pointer text-sm font-semibold">Kesimpulan dan Ketentuan Pembayaran</summary>
+        <p class="mt-2 text-sm text-muted">Periksa atau sesuaikan teks otomatis sebelum menyimpan.</p>
 
-        <div class="space-y-5">
+        <div class="mt-5 space-y-5">
             <x-field name="work_conclusion" label="Kesimpulan Pekerjaan" required
                      help="Terisi otomatis dari kontrak dan periode. Dapat diubah untuk kasus khusus.">
                 <textarea id="work_conclusion" name="work_conclusion" rows="3" required
@@ -216,109 +240,155 @@
                           class="input @error('payment_terms') input-error @enderror">{{ $field('payment_terms') }}</textarea>
             </x-field>
         </div>
-    </section>
+    </details>
 
     @include('lhstp._document-text')
 
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm">
         <button type="submit" class="btn btn-primary">Simpan Draft</button>
         <a href="{{ $lhstp->exists ? route('lhstp.show', $lhstp) : route('lhstp.index') }}" class="btn btn-secondary">Batal</a>
     </div>
 </form>
 
 <script>
-    (function () {
-        var lhstpDate = document.getElementById('lhstp_date');
-        var opnameDate = document.getElementById('opname_date');
-        var signatureDate = document.getElementById('signature_date');
+    (() => {
+        const form = document.getElementById('lhstp-form');
+        const get = (id) => document.getElementById(id);
+        const contract = get('contract_id');
+        const search = get('contract-search');
+        const searchStatus = get('contract-search-status');
+        const summary = get('selected-contract-summary');
+        const contractOptions = [...contract.options];
+        const termin = get('contract_termin_id');
+        const purchaseOrder = @json(\App\Models\Lhstp::REFERENCE_PURCHASE_ORDER);
+        const terminMethod = @json(\App\Models\Contract::PAYMENT_TERMIN);
+        const referenceType = get('reference_document_type');
+        const otherReference = @json(\App\Models\Lhstp::REFERENCE_OTHER);
+        const referenceName = get('reference_document_name');
+        const referenceNumber = get('reference_document_number');
+        const referenceDate = get('reference_document_date');
+        const paymentAmount = get('payment_amount');
+        const paymentTerms = get('payment_terms');
+        const lhstpDate = get('lhstp_date');
+        const workPeriod = get('work_period');
+        const workConclusion = get('work_conclusion');
+        const conclusionPrefix = 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan periode ';
 
-        if (!lhstpDate || !opnameDate || !signatureDate) {
-            return;
+        const selectedContract = () => contract.selectedOptions[0]?.dataset ?? {};
+        let previousContract = selectedContract();
+        let previousDate = lhstpDate.value;
+        let previousConclusion = workPeriod.value.trim() ? conclusionPrefix + workPeriod.value.trim() + '.' : '';
+
+        function updateAutomaticValue(field, before, after) {
+            if (field.value === '' || field.value === (before ?? '')) {
+                field.value = after ?? '';
+            }
         }
 
-        // Tanggal opname dan tanda tangan mengikuti tanggal LHSTP.
-        lhstpDate.addEventListener('change', function () {
-            if (!lhstpDate.value) {
-                return;
-            }
+        function syncContract() {
+            const selected = selectedContract();
+            const requiresTermin = selected.paymentMethod === terminMethod;
 
-            opnameDate.value = lhstpDate.value;
-            signatureDate.value = lhstpDate.value;
+            summary.textContent = selected.summary ?? '';
+            summary.hidden = !selected.summary;
+            get('contract-termin-field').hidden = !requiresTermin;
+            termin.disabled = !requiresTermin;
+            termin.required = requiresTermin;
+            for (const option of termin.options) {
+                if (!option.value) {
+                    continue;
+                }
+
+                option.disabled = option.dataset.contract !== contract.value;
+                option.hidden = option.disabled;
+                if (option.disabled && option.selected) {
+                    termin.value = '';
+                }
+            }
+        }
+
+        function syncReferenceName() {
+            const isOther = referenceType.value === otherReference;
+            get('reference-name-field').hidden = !isOther;
+            referenceName.required = isOther;
+            referenceName.disabled = !isOther;
+        }
+
+        get('contract-search-group').hidden = false;
+
+        search.addEventListener('input', () => {
+            const terms = search.value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
+            const selected = contract.value;
+            const matches = new Set(contractOptions.slice(1).filter((option) => {
+                const text = option.textContent.toLocaleLowerCase('id');
+                return terms.every((term) => text.includes(term));
+            }));
+            const visible = contractOptions.slice(1).filter((option) => option.value === selected || matches.has(option));
+
+            contract.replaceChildren(contractOptions[0], ...visible);
+            contract.value = selected;
+            searchStatus.hidden = terms.length === 0;
+            searchStatus.textContent = matches.size ? matches.size + ' kontrak ditemukan.' : 'Kontrak tidak ditemukan.';
         });
 
-        var referenceType = document.getElementById('reference_document_type');
-        var referenceNumber = document.getElementById('reference_document_number');
-        var referenceDate = document.getElementById('reference_document_date');
+        search.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                contract.focus();
+            }
+        });
 
-        if (referenceType && referenceNumber && referenceDate) {
-            // Surat Purchase Order memakai nomor dan tanggal kontrak terpilih.
-            referenceType.addEventListener('change', function () {
-                if (referenceType.value !== @json(\App\Models\Lhstp::REFERENCE_PURCHASE_ORDER)) {
-                    return;
-                }
+        contract.addEventListener('change', () => {
+            const selected = selectedContract();
+            updateAutomaticValue(paymentAmount, previousContract.paymentAmount, selected.paymentAmount);
+            updateAutomaticValue(paymentTerms, previousContract.paymentTerms, selected.paymentTerms);
 
-                referenceNumber.value = referenceType.dataset.poNumber || '';
-                referenceDate.value = referenceType.dataset.poDate || '';
-            });
-        }
+            if (referenceType.value === purchaseOrder) {
+                updateAutomaticValue(referenceNumber, previousContract.poNumber, selected.poNumber);
+                updateAutomaticValue(referenceDate, previousContract.poDate, selected.poDate);
+            }
 
-        var workPeriod = document.getElementById('work_period');
-        var workConclusion = document.getElementById('work_conclusion');
-        var conclusionPrefix = @json('Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan periode ');
+            previousContract = selected;
+            syncContract();
+        });
 
-        if (workPeriod && workConclusion) {
-            var automaticConclusion = conclusionPrefix + workPeriod.value.trim() + '.';
+        referenceType.addEventListener('change', () => {
+            const selected = selectedContract();
+            syncReferenceName();
 
-            // Kalimat bawaan kesimpulan mengikuti periode yang diisi user.
-            workPeriod.addEventListener('input', function () {
-                var period = workPeriod.value.trim();
-                var current = workConclusion.value.trim();
+            if (referenceType.value === purchaseOrder) {
+                updateAutomaticValue(referenceNumber, '', selected.poNumber);
+                updateAutomaticValue(referenceDate, '', selected.poDate);
+            } else {
+                updateAutomaticValue(referenceNumber, selected.poNumber, '');
+                updateAutomaticValue(referenceDate, selected.poDate, '');
+            }
+        });
 
-                if (period === '') {
-                    return;
-                }
+        lhstpDate.addEventListener('change', () => {
+            if (lhstpDate.value) {
+                updateAutomaticValue(get('opname_date'), previousDate, lhstpDate.value);
+                updateAutomaticValue(get('signature_date'), previousDate, lhstpDate.value);
+                previousDate = lhstpDate.value;
+            }
+        });
 
-                if (current !== '' && current !== automaticConclusion) {
-                    return;
-                }
+        workPeriod.addEventListener('input', () => {
+            const period = workPeriod.value.trim();
+            if (period) {
+                const next = conclusionPrefix + period + '.';
+                updateAutomaticValue(workConclusion, previousConclusion, next);
+                previousConclusion = next;
+            }
+        });
 
-                automaticConclusion = conclusionPrefix + period + '.';
-                workConclusion.value = automaticConclusion;
-            });
-        }
+        form.addEventListener('invalid', (event) => {
+            for (let details = event.target.closest('details'); details; details = details.parentElement.closest('details')) {
+                details.open = true;
+            }
+        }, true);
+
+        syncContract();
+        syncReferenceName();
     })();
 </script>
-
-@if ($version === null && ! $lhstp->exists)
-    <script>
-        (function () {
-            var contract = document.getElementById('contract_id');
-            var termin = document.getElementById('contract_termin_id');
-
-            if (!contract || !termin) {
-                return;
-            }
-
-            function filterTermins() {
-                var selected = contract.value;
-
-                Array.prototype.forEach.call(termin.options, function (option) {
-                    if (!option.value) {
-                        return;
-                    }
-
-                    var matches = option.dataset.contract === selected;
-                    option.hidden = !matches;
-                    option.disabled = !matches;
-
-                    if (!matches && option.selected) {
-                        termin.value = '';
-                    }
-                });
-            }
-
-            contract.addEventListener('change', filterTermins);
-            filterTermins();
-        })();
-    </script>
-@endif

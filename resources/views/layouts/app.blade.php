@@ -12,85 +12,26 @@
     </a>
 
     <div class="min-h-full">
-        <aside class="fixed inset-y-0 left-0 hidden w-60 border-r border-line bg-surface lg:block">
+        <aside class="fixed inset-y-0 left-0 hidden w-60 overflow-y-auto border-r border-line bg-surface lg:block">
             <div class="flex h-16 items-center border-b border-line px-5">
                 <span class="text-lg font-semibold tracking-tight text-primary">ITMS One</span>
             </div>
-            <nav class="space-y-1 p-3" aria-label="Navigasi utama">
-                <a href="{{ route('dashboard') }}"
-                   @if (request()->routeIs('dashboard')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('dashboard') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Dashboard
-                </a>
-
-                <a href="{{ route('purchase-requests.index') }}"
-                   @if (request()->routeIs('purchase-requests.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('purchase-requests.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Purchase Requisition
-                </a>
-
-                <a href="{{ route('rab.index') }}"
-                   @if (request()->routeIs('rab.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('rab.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    RAB
-                </a>
-
-                <a href="{{ route('contracts.index') }}"
-                   @if (request()->routeIs('contracts.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('contracts.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Kontrak
-                </a>
-
-                <a href="{{ route('lhstp.index') }}"
-                   @if (request()->routeIs('lhstp.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('lhstp.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    LHSTP
-                </a>
-
-                <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Master Data</p>
-
-                <a href="{{ route('master.vendors.index') }}"
-                   @if (request()->routeIs('master.vendors.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('master.vendors.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Vendor
-                </a>
-
-                <a href="{{ route('master.units.index') }}"
-                   @if (request()->routeIs('master.units.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('master.units.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Satuan
-                </a>
-
-                <a href="{{ route('master.departments.index') }}"
-                   @if (request()->routeIs('master.departments.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('master.departments.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Departemen
-                </a>
-
-                <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Lainnya</p>
-
-                <a href="{{ route('recycle-bin.index') }}"
-                   @if (request()->routeIs('recycle-bin.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('recycle-bin.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Recycle Bin
-                </a>
-
-                <a href="{{ route('activity.index') }}"
-                   @if (request()->routeIs('activity.*')) aria-current="page" @endif
-                   class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out {{ request()->routeIs('activity.*') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-app hover:text-ink' }}">
-                    Riwayat Aktivitas
-                </a>
-            </nav>
+            @include('layouts._navigation')
         </aside>
 
         <div class="lg:pl-60">
-            <header class="flex h-16 items-center justify-between border-b border-line bg-surface px-5">
-                <div class="flex items-center gap-3">
-                    <span class="text-lg font-semibold tracking-tight text-primary lg:hidden">ITMS One</span>
-                    <h1 class="text-xl font-semibold tracking-tight">@yield('title', 'Dashboard')</h1>
+            <header class="flex h-16 items-center justify-between gap-2 border-b border-line bg-surface px-4 sm:px-5">
+                <div class="flex min-w-0 items-center gap-3">
+                    <details class="relative shrink-0 lg:hidden">
+                        <summary class="btn btn-secondary cursor-pointer list-none">Menu</summary>
+                        <div class="absolute top-full left-0 z-30 mt-2 max-h-[75dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-line bg-surface shadow-lg">
+                            @include('layouts._navigation')
+                        </div>
+                    </details>
+                    <h1 class="truncate text-base font-semibold tracking-tight sm:text-xl">@yield('title', 'Dashboard')</h1>
                 </div>
-                <div class="flex items-center gap-4">
-                    <span class="text-sm text-muted">{{ auth()->user()->name }}</span>
+                <div class="flex shrink-0 items-center gap-4">
+                    <span class="hidden text-sm text-muted sm:inline">{{ auth()->user()->name }}</span>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit"

@@ -36,26 +36,33 @@ class LhstpService
      *
      * @return array<string, string>
      */
-    public function prefill(Contract $contract): array
+    public function prefill(?Contract $contract): array
     {
-        $method = $contract->payment_method;
-        $amount = match ($method) {
-            Contract::PAYMENT_MONTHLY => (string) $contract->monthly_payment_amount,
-            Contract::PAYMENT_FULL => (string) $contract->full_financing_amount,
-            default => '',
-        };
-
-        $rate = Lhstp::DEFAULT_PPN_RATE;
         $period = today()->locale('id')->translatedFormat('F Y');
 
         return [
-            'payment_amount' => $amount,
-            'ppn_rate' => $rate,
+            'ppn_rate' => Lhstp::DEFAULT_PPN_RATE,
             'cost_center' => Lhstp::DEFAULT_COST_CENTER,
             'work_period' => $period,
             'opname_date' => today()->format('Y-m-d'),
             'signature_date' => today()->format('Y-m-d'),
             'work_conclusion' => 'Hasil pekerjaan dapat diterima sebagai Penyelesaian pekerjaan periode '.$period.'.',
+        ] + ($contract ? $this->paymentDefaults($contract) : []);
+    }
+
+    /**
+     * @return array{payment_amount: string, payment_terms: string}
+     */
+    public function paymentDefaults(Contract $contract): array
+    {
+        $amount = match ($contract->payment_method) {
+            Contract::PAYMENT_MONTHLY => (string) $contract->monthly_payment_amount,
+            Contract::PAYMENT_FULL => (string) $contract->full_financing_amount,
+            default => '',
+        };
+
+        return [
+            'payment_amount' => $amount,
             'payment_terms' => $this->paymentTermsText($contract, $amount),
         ];
     }

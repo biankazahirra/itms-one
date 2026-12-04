@@ -26,6 +26,46 @@
         </form>
     </div>
 
+    <section class="mb-8 rounded-xl border border-line bg-surface p-5">
+        <h3 class="text-sm font-semibold">Perlu Ditindaklanjuti</h3>
+        <div class="mt-4 grid gap-5 md:grid-cols-3">
+            <div>
+                <h4 class="mb-2 text-sm font-medium">PR Final Menunggu Tahap Berikutnya</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['requests'] as $pr)
+                        <li><a href="{{ route('purchase-requests.show', $pr) }}#tracking-pr" class="text-primary hover:underline">{{ $pr->pr_number }}</a></li>
+                    @empty
+                        <li class="text-muted">Tidak ada PR yang menunggu.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h4 class="mb-2 text-sm font-medium">LHSTP Draft</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['lhstps'] as $draft)
+                        <li><a href="{{ route('lhstp.show', $draft) }}" class="text-primary hover:underline">{{ $draft->lhstp_number }}</a></li>
+                    @empty
+                        <li class="text-muted">Tidak ada LHSTP Draft.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h4 class="mb-2 text-sm font-medium">Pembayaran Menunggu Konfirmasi</h4>
+                <ul class="space-y-2 text-sm">
+                    @forelse ($workQueue['payments'] as $payment)
+                        <li>
+                            <a href="{{ route('contracts.show', $payment->contract) }}#pembayaran-{{ $payment->id }}" class="text-primary hover:underline">
+                                {{ $payment->contract->po_number }} · {{ $payment->payment_reference }}
+                            </a>
+                        </li>
+                    @empty
+                        <li class="text-muted">Tidak ada pembayaran yang menunggu.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
+    </section>
+
     <h3 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Ringkasan Status</h3>
 
     <div class="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -110,46 +150,6 @@
             </dl>
         </section>
     </div>
-
-    <section class="mb-8 rounded-xl border border-line bg-surface p-5">
-        <h3 class="text-sm font-semibold">Perlu Ditindaklanjuti</h3>
-        <div class="mt-4 grid gap-5 md:grid-cols-3">
-            <div>
-                <h4 class="mb-2 text-sm font-medium">PR Final Menunggu Tahap Berikutnya</h4>
-                <ul class="space-y-2 text-sm">
-                    @forelse ($workQueue['requests'] as $pr)
-                        <li><a href="{{ route('purchase-requests.show', $pr) }}#tracking-pr" class="text-primary hover:underline">{{ $pr->pr_number }}</a></li>
-                    @empty
-                        <li class="text-muted">Tidak ada PR yang menunggu.</li>
-                    @endforelse
-                </ul>
-            </div>
-            <div>
-                <h4 class="mb-2 text-sm font-medium">LHSTP Draft</h4>
-                <ul class="space-y-2 text-sm">
-                    @forelse ($workQueue['lhstps'] as $draft)
-                        <li><a href="{{ route('lhstp.show', $draft) }}" class="text-primary hover:underline">{{ $draft->lhstp_number }}</a></li>
-                    @empty
-                        <li class="text-muted">Tidak ada LHSTP Draft.</li>
-                    @endforelse
-                </ul>
-            </div>
-            <div>
-                <h4 class="mb-2 text-sm font-medium">Pembayaran Menunggu Konfirmasi</h4>
-                <ul class="space-y-2 text-sm">
-                    @forelse ($workQueue['payments'] as $payment)
-                        <li>
-                            <a href="{{ route('contracts.show', $payment->contract) }}#pembayaran-{{ $payment->id }}" class="text-primary hover:underline">
-                                {{ $payment->contract->po_number }} · {{ $payment->payment_reference }}
-                            </a>
-                        </li>
-                    @empty
-                        <li class="text-muted">Tidak ada pembayaran yang menunggu.</li>
-                    @endforelse
-                </ul>
-            </div>
-        </div>
-    </section>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <section class="rounded-xl border border-line bg-surface lg:col-span-2">

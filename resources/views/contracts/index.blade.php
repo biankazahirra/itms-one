@@ -13,7 +13,7 @@
     <x-session-alerts />
 
     <form method="GET" action="{{ route('contracts.index') }}"
-          class="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          class="mb-4 grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <input type="search" name="q" value="{{ $search }}" placeholder="Cari PO, pekerjaan, atau vendor"
                aria-label="Cari kontrak" class="input lg:col-span-2">
 
@@ -41,8 +41,14 @@
         </select>
 
         <div class="grid gap-2 min-[400px]:grid-cols-2 sm:col-span-2 lg:col-span-2">
-            <input type="date" name="end_from" value="{{ $endFrom }}" aria-label="Berakhir dari" class="input min-w-0">
-            <input type="date" name="end_to" value="{{ $endTo }}" aria-label="Berakhir sampai" class="input min-w-0">
+            <label for="contract-end-from" class="grid gap-1 text-xs font-medium text-muted">
+                Tanggal berakhir dari
+                <input id="contract-end-from" type="date" name="end_from" value="{{ $endFrom }}" class="input min-w-0">
+            </label>
+            <label for="contract-end-to" class="grid gap-1 text-xs font-medium text-muted">
+                Tanggal berakhir sampai
+                <input id="contract-end-to" type="date" name="end_to" value="{{ $endTo }}" class="input min-w-0">
+            </label>
         </div>
 
         <div class="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
@@ -52,6 +58,21 @@
             @endif
         </div>
     </form>
+
+    @php
+        $filterVendor = $vendorId !== '' ? $vendors->firstWhere('id', (int) $vendorId) : null;
+        $activeFilters = array_filter([
+            $search !== '' ? 'Pencarian: '.$search : null,
+            $status !== '' ? 'Status: '.$status : null,
+            $filterVendor ? 'Vendor: '.$filterVendor->company_name : null,
+            $method !== '' ? 'Metode: '.$method : null,
+            $endFrom !== '' ? 'Berakhir dari: '.$endFrom : null,
+            $endTo !== '' ? 'Berakhir sampai: '.$endTo : null,
+        ]);
+    @endphp
+    @if ($activeFilters)
+        <p class="mb-3 text-sm break-words text-muted">Filter aktif · {{ implode(' · ', $activeFilters) }}</p>
+    @endif
 
     <div class="record-table-shell rounded-xl border border-line bg-surface">
         <table role="table" aria-label="Daftar kontrak" class="record-table text-sm">
