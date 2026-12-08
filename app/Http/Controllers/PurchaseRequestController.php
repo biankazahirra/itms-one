@@ -220,6 +220,10 @@ class PurchaseRequestController extends Controller
     {
         $document = $this->purchaseRequests->generateDocument($purchaseRequest, $request->user());
 
+        if ($request->boolean('print_pdf')) {
+            return redirect()->route('documents.preview', $document);
+        }
+
         return redirect()
             ->route('purchase-requests.show', $purchaseRequest)
             ->with('status', "PDF {$document->original_filename} berhasil dibuat.");

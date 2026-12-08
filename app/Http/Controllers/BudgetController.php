@@ -203,6 +203,10 @@ class BudgetController extends Controller
     {
         $document = $this->budgets->generateDocument($budget, $request->user());
 
+        if ($request->boolean('print_pdf')) {
+            return redirect()->route('documents.preview', $document);
+        }
+
         return redirect()
             ->route('rab.show', $budget)
             ->with('status', "PDF {$document->original_filename} berhasil dibuat.");

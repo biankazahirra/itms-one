@@ -10,6 +10,19 @@
                    :description="$version?->work_name">
         <x-slot:action>
             <div class="flex flex-wrap items-center gap-2">
+                @if ($version?->isFinal())
+                    @php($currentPdf = $documentsByVersion->get($version->id))
+                    @if ($currentPdf)
+                        <a href="{{ route('documents.preview', $currentPdf) }}" target="_blank" rel="noopener"
+                           class="btn btn-secondary">Cetak PDF</a>
+                    @else
+                        <form method="POST" action="{{ route('rab.documents.store', $budget) }}" target="_blank" rel="noopener">
+                            @csrf
+                            <button type="submit" name="print_pdf" value="1" class="btn btn-secondary">Buat dan Cetak PDF</button>
+                        </form>
+                    @endif
+                @endif
+
                 @if ($budget->isDraft())
                     <a href="{{ route('rab.edit', $budget) }}" class="btn btn-secondary">Ubah Draft</a>
 
@@ -169,12 +182,6 @@
     <section class="mt-6 rounded-xl border border-line bg-surface p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h3 class="text-sm font-semibold uppercase tracking-wide text-muted">Rincian Anggaran {{ $version?->label() }}</h3>
-            @if ($version?->isFinal() && ! $documentsByVersion->has($version->id))
-                <form method="POST" action="{{ route('rab.documents.store', $budget) }}">
-                    @csrf
-                    <button type="submit" class="btn btn-secondary">Buat PDF Versi Ini</button>
-                </form>
-            @endif
         </div>
 
         <div class="overflow-x-auto rounded-lg border border-line">
@@ -246,10 +253,12 @@
                                 </p>
                             </div>
                             @if ($document)
-                                <a href="{{ route('documents.download', $document) }}"
-                                   class="text-sm font-medium text-primary hover:underline">
-                                    Unduh PDF
-                                </a>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="{{ route('documents.preview', $document) }}" target="_blank" rel="noopener"
+                                       class="text-sm font-medium text-primary hover:underline">Cetak PDF</a>
+                                    <a href="{{ route('documents.download', $document) }}"
+                                       class="text-sm font-medium text-primary hover:underline">Unduh PDF</a>
+                                </div>
                             @else
                                 <span class="text-xs text-muted">Tanpa PDF</span>
                             @endif

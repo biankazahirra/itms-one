@@ -307,8 +307,23 @@ it('does not overwrite a PDF when generated twice for the same version', functio
     $this->actingAs($this->user)->post(route('purchase-requests.store'), prPayload());
     $purchaseRequest = PurchaseRequest::firstOrFail();
 
-    $this->actingAs($this->user)->post(route('purchase-requests.finalize', $purchaseRequest), ['generate_pdf' => '1']);
-    $first = GeneratedDocument::firstOrFail();
+    $this->post(route('purchase-requests.finalize', $purchaseRequest), ['generate_pdf' => '0'])->assertRedirect();
+    $this->get(route('purchase-requests.show', $purchaseRequest))->assertOk()->assertSee('Buat dan Cetak PDF');
+
+    $print = $this->post(route('purchase-requests.documents.store', $purchaseRequest), ['print_pdf' => '1']);
+    $first = GeneratedDocument::sole();
+    $previewUrl = route('documents.preview', $first);
+    $print->assertRedirect($previewUrl);
+
+    $this->get(route('purchase-requests.show', $purchaseRequest))
+        ->assertOk()
+        ->assertSee($previewUrl)
+        ->assertSee('Cetak PDF')
+        ->assertSee('Unduh PDF');
+
+    $preview = $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($preview->headers->get('Content-Disposition'))->toStartWith('inline')
+        ->and($preview->streamedContent())->toStartWith('%PDF');
 
     $this->actingAs($this->user)
         ->post(route('purchase-requests.documents.store', $purchaseRequest))
@@ -316,6 +331,9 @@ it('does not overwrite a PDF when generated twice for the same version', functio
 
     expect(GeneratedDocument::count())->toBe(1)
         ->and(GeneratedDocument::firstOrFail()->checksum_sha256)->toBe($first->checksum_sha256);
+
+    auth()->logout();
+    $this->get($previewUrl)->assertRedirect(route('login'));
 });
 
 it('keeps unit prices out of the PR PDF template', function () {

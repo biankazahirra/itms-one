@@ -695,6 +695,7 @@ it('opens a finalized LHSTP PDF inline for printing and keeps the download optio
     $this->post(route('lhstp.documents.store', $lhstp), ['document_format' => 'DOCX'])->assertRedirect();
     $docx = $lhstp->documents()->where('document_format', 'DOCX')->sole();
     $this->get(route('documents.lhstp-pdf', $docx))->assertNotFound();
+    $this->get(route('documents.preview', $docx))->assertNotFound();
 
     auth()->logout();
     $this->get($previewUrl)->assertRedirect(route('login'));
