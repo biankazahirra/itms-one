@@ -51,7 +51,7 @@ class LhstpService
     }
 
     /**
-     * @return array{payment_amount: string, payment_terms: string}
+     * @return array{payment_amount: string, payment_terms: string, payment_terms_template: string}
      */
     public function paymentDefaults(Contract $contract): array
     {
@@ -63,7 +63,8 @@ class LhstpService
 
         return [
             'payment_amount' => $amount,
-            'payment_terms' => $this->paymentTermsText($contract, $amount),
+            'payment_terms' => $this->paymentTermsText($contract->payment_method, $amount),
+            'payment_terms_template' => $this->paymentTermsTemplate($contract->payment_method),
         ];
     }
 
@@ -225,6 +226,11 @@ class LhstpService
             );
 
             $version->forceFill([
+                'payment_terms' => $this->normalizePaymentTerms(
+                    $version->payment_method_snapshot,
+                    $version->payment_terms,
+                    (string) $version->payment_amount,
+                ),
                 'finalized_by' => $actor->id,
                 'finalized_at' => now(),
             ])->save();
@@ -555,7 +561,11 @@ class LhstpService
                 'reference_document_date' => $data['reference_document_date'],
                 'reference_subject_snapshot' => $contract->purchaseRequest?->currentVersion?->subject,
                 'work_conclusion' => trim((string) $data['work_conclusion']),
-                'payment_terms' => trim((string) $data['payment_terms']),
+                'payment_terms' => $this->normalizePaymentTerms(
+                    $contract->payment_method,
+                    trim((string) $data['payment_terms']),
+                    (string) $data['payment_amount'],
+                ),
                 'payment_amount' => Money::scale($data['payment_amount'], 2),
                 'ppn_rate' => Money::scale($data['ppn_rate'], 4),
                 'dpp_lain' => $calculated['dpp_lain'],
@@ -596,22 +606,31 @@ class LhstpService
             ->all() + ['document_text' => $version->document_text];
     }
 
-    private function paymentTermsText(Contract $contract, string $amount): string
+    private function normalizePaymentTerms(string $method, string $terms, string $amount): string
     {
-        $formatted = $this->groupedAmount($amount);
-
-        return match ($contract->payment_method) {
-            Contract::PAYMENT_TERMIN => 'Berdasarkan ketentuan Purchase Order, pembayaran dilakukan sebesar '.$formatted.' sesuai termin yang ditagihkan, akan dibayarkan Pihak Pertama sesuai hasil Opname Bersama di lapangan yang dinyatakan dengan LHSTP.',
-            Contract::PAYMENT_FULL => 'Berdasarkan ketentuan Purchase Order, pembayaran dilakukan sekaligus sebesar '.$formatted.', akan dibayarkan Pihak Pertama sesuai hasil Opname Bersama di lapangan yang dinyatakan dengan LHSTP.',
-            default => 'Berdasarkan ketentuan Purchase Order, pembayaran dilakukan per bulan sebesar '.$formatted.', akan dibayarkan Pihak Pertama sesuai hasil Opname Bersama di lapangan yang dinyatakan dengan LHSTP.',
-        };
+        // Repair the exact automatic zero-amount text from earlier drafts.
+        return $terms === $this->paymentTermsText($method, '')
+            ? $this->paymentTermsText($method, $amount)
+            : $terms;
     }
 
-    private function groupedAmount(string $amount): string
+    private function paymentTermsTemplate(string $method): string
     {
-        $whole = bcadd($amount === '' ? '0' : $amount, '0', 0);
-        $chunks = array_map('strrev', array_reverse(str_split(strrev($whole), 3)));
+        $description = match ($method) {
+            Contract::PAYMENT_TERMIN => 'sebesar {amount} sesuai termin yang ditagihkan',
+            Contract::PAYMENT_FULL => 'sekaligus sebesar {amount}',
+            default => 'per bulan sebesar {amount}',
+        };
 
-        return 'Rp '.implode('.', $chunks);
+        return 'Berdasarkan ketentuan Purchase Order, pembayaran dilakukan '.$description.', akan dibayarkan Pihak Pertama sesuai hasil Opname Bersama di lapangan yang dinyatakan dengan LHSTP.';
+    }
+
+    private function paymentTermsText(string $method, string $amount): string
+    {
+        [$whole, $fraction] = explode('.', Money::scale($amount === '' ? '0' : $amount, 2));
+        $chunks = array_map('strrev', array_reverse(str_split(strrev($whole), 3)));
+        $formatted = 'Rp '.implode('.', $chunks).($fraction === '00' ? '' : ','.$fraction);
+
+        return str_replace('{amount}', $formatted, $this->paymentTermsTemplate($method));
     }
 }

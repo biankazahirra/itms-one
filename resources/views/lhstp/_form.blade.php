@@ -56,6 +56,7 @@
                                     data-payment-method="{{ $contract->payment_method }}"
                                     data-payment-amount="{{ $contractDefaults[$contract->id]['payment_amount'] }}"
                                     data-payment-terms="{{ $contractDefaults[$contract->id]['payment_terms'] }}"
+                                    data-payment-terms-template="{{ $contractDefaults[$contract->id]['payment_terms_template'] }}"
                                     data-summary="{{ $contractSummary }}"
                                     @selected($contractId === (string) $contract->id)>
                                 {{ $contract->po_number }} — {{ $contract->work_name }} ({{ $contract->vendor?->company_name }})
@@ -235,7 +236,7 @@
             </x-field>
 
             <x-field name="payment_terms" label="Ketentuan Pembayaran" required
-                     help="Terisi otomatis mengikuti metode pembayaran kontrak. Dapat diubah untuk kasus khusus.">
+                     help="Mengikuti Nilai Pembayaran selama teks otomatis digunakan. Teks dapat disesuaikan.">
                 <textarea id="payment_terms" name="payment_terms" rows="3" required
                           class="input @error('payment_terms') input-error @enderror">{{ $field('payment_terms') }}</textarea>
             </x-field>
@@ -283,6 +284,30 @@
             if (field.value === '' || field.value === (before ?? '')) {
                 field.value = after ?? '';
             }
+        }
+
+        function automaticPaymentTerms(selected, amount) {
+            if (!selected.paymentTermsTemplate) {
+                return '';
+            }
+
+            const [whole, fraction = ''] = amount.split('.');
+            const integer = /^[0-9]+$/.test(whole) ? BigInt(whole).toLocaleString('id-ID') : '0';
+            const cents = fraction.padEnd(2, '0').slice(0, 2);
+            const rupiah = 'Rp ' + integer + (cents === '00' ? '' : ',' + cents);
+
+            return selected.paymentTermsTemplate.replace('{amount}', rupiah);
+        }
+
+        const zeroPaymentTerms = automaticPaymentTerms(previousContract, '');
+        let previousPaymentTerms = [previousContract.paymentTerms, zeroPaymentTerms].includes(paymentTerms.value)
+            ? paymentTerms.value
+            : automaticPaymentTerms(previousContract, paymentAmount.value);
+
+        function syncPaymentTerms() {
+            const next = automaticPaymentTerms(selectedContract(), paymentAmount.value);
+            updateAutomaticValue(paymentTerms, previousPaymentTerms, next);
+            previousPaymentTerms = next;
         }
 
         function syncContract() {
@@ -341,7 +366,7 @@
         contract.addEventListener('change', () => {
             const selected = selectedContract();
             updateAutomaticValue(paymentAmount, previousContract.paymentAmount, selected.paymentAmount);
-            updateAutomaticValue(paymentTerms, previousContract.paymentTerms, selected.paymentTerms);
+            syncPaymentTerms();
 
             if (referenceType.value === purchaseOrder) {
                 updateAutomaticValue(referenceNumber, previousContract.poNumber, selected.poNumber);
@@ -351,6 +376,8 @@
             previousContract = selected;
             syncContract();
         });
+
+        paymentAmount.addEventListener('input', syncPaymentTerms);
 
         referenceType.addEventListener('change', () => {
             const selected = selectedContract();
@@ -389,6 +416,7 @@
         }, true);
 
         syncContract();
+        syncPaymentTerms();
         syncReferenceName();
     })();
 </script>

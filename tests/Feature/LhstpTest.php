@@ -264,6 +264,40 @@ it('stores the selected termin and blocks a termin consumed by another final LHS
         ->assertSessionHasErrors('contract_termin_id');
 });
 
+it('repairs automatic zero payment terms without overwriting manual wording', function () {
+    $contract = contractFor([
+        'po_number' => 'PO/ITMS/2026/TERMS',
+        'payment_method' => Contract::PAYMENT_TERMIN,
+    ]);
+    $termin = $contract->termins()->create([
+        'termin_name' => 'Termin 1',
+        'percentage' => '100.0000',
+        'nominal_amount' => '120000000.00',
+        'sort_order' => 1,
+    ]);
+    $zeroTerms = 'Berdasarkan ketentuan Purchase Order, pembayaran dilakukan sebesar Rp 0 sesuai termin yang ditagihkan, akan dibayarkan Pihak Pertama sesuai hasil Opname Bersama di lapangan yang dinyatakan dengan LHSTP.';
+    $data = lhstpPayload([
+        'contract_id' => $contract->id,
+        'contract_termin_id' => $termin->id,
+        'payment_amount' => '1250345.67',
+        'payment_terms' => $zeroTerms,
+    ]);
+
+    $this->actingAs($this->user)->post(route('lhstp.store'), $data)->assertSessionHasNoErrors();
+
+    $lhstp = Lhstp::firstOrFail();
+    expect($lhstp->currentVersion->payment_terms)->toBe(str_replace('Rp 0', 'Rp 1.250.345,67', $zeroTerms));
+
+    $manual = 'Pembayaran mengikuti faktur termin pertama.';
+    $this->put(route('lhstp.update', $lhstp), array_replace($data, ['payment_terms' => $manual]))
+        ->assertSessionHasNoErrors();
+    expect($lhstp->fresh()->currentVersion->payment_terms)->toBe($manual);
+
+    $lhstp->currentVersion->update(['payment_terms' => $zeroTerms]);
+    $this->post(route('lhstp.finalize', $lhstp))->assertSessionHasNoErrors();
+    expect($lhstp->fresh()->currentVersion->payment_terms)->toBe(str_replace('Rp 0', 'Rp 1.250.345,67', $zeroTerms));
+});
+
 it('lets a revision reuse its own termin', function () {
     $contract = contractFor([
         'po_number' => 'PO/ITMS/2026/109',
